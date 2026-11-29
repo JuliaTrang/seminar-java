@@ -1,0 +1,27 @@
+# Kết nối CSDL cho Canteen Order. Tên key theo HikariCP, nên listener chỉ cần:
+#   new HikariDataSource(new HikariConfig("/db.properties"))
+#
+# Cách dùng: copy file này thành db.properties (cùng thư mục) rồi điền mật khẩu.
+# db.properties nằm trong .gitignore: KHÔNG commit mật khẩu lên GitHub, gửi riêng qua chat.
+#
+# Lấy thông tin ở Supabase Dashboard → nút Connect → chọn "Session pooler" (cổng 5432):
+#   - Không dùng "Direct connection" (db.<ref>.supabase.co): chỉ chạy IPv6, mạng nhà/trường thường không vào được.
+#   - Không dùng "Transaction pooler" (cổng 6543): không giữ được prepared statement mà PgJDBC dùng.
+# Host dưới đây là ví dụ cho region Singapore, copy đúng host trong Dashboard của nhóm.
+
+driverClassName=org.postgresql.Driver
+jdbcUrl=jdbc:postgresql://aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+username=postgres.<project-ref>
+password=<mật khẩu database, đặt lúc tạo project, không phải mật khẩu đăng nhập Supabase>
+
+# Gói free của Supabase giới hạn số kết nối. 2 người chạy local thì 5 là đủ.
+poolName=canteen-pool
+maximumPoolSize=5
+minimumIdle=1
+connectionTimeout=10000
+
+# Dự phòng khi demo trên lớp mất mạng: PostgreSQL cài trên laptop, chạy lại 01_schema.sql + 02_seed.sql,
+# rồi bỏ dấu # ở 3 dòng dưới và thêm # vào 3 dòng jdbcUrl/username/password phía trên.
+#jdbcUrl=jdbc:postgresql://localhost:5432/canteen
+#username=postgres
+#password=<mật khẩu postgres trên laptop>
