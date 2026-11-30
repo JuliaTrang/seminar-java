@@ -10,8 +10,6 @@ DROP TABLE IF EXISTS order_items, orders, dishes, users;
 CREATE TABLE users (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name           VARCHAR(100) NOT NULL,
-    gender              VARCHAR(10)  CHECK (gender IN ('MALE', 'FEMALE', 'OTHER')),
-    birth_date          DATE,
     email               VARCHAR(255) NOT NULL UNIQUE
                         CHECK (email = lower(email)),   -- Java đổi email về chữ thường trước khi lưu và tìm
     password_hash       VARCHAR(60)  NOT NULL,          -- BCrypt (jBCrypt) luôn dài 60 ký tự
@@ -23,10 +21,10 @@ CREATE TABLE users (
 CREATE TABLE dishes (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        VARCHAR(100) NOT NULL UNIQUE,
-    description TEXT,
+    description TEXT         NOT NULL,
     price       INTEGER      NOT NULL CHECK (price > 0),            -- VNĐ, không có phần lẻ
     category    VARCHAR(20)  NOT NULL
-                CHECK (category IN ('com', 'bun-pho', 'an-vat', 'do-uong')),
+                CHECK (category IN ('mon-chinh', 'mon-nhe', 'do-uong')),  -- cùng mã với API contract
     stock       INTEGER      NOT NULL DEFAULT 0 CHECK (stock >= 0), -- số phần còn bán, 0 = hết món
     image_url   VARCHAR(500),
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -37,10 +35,9 @@ CREATE INDEX dishes_category_idx ON dishes (category);
 CREATE TABLE orders (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id      BIGINT      NOT NULL REFERENCES users (id),
-    -- MVP không có trang quản lý: đơn mới là PENDING, khách chỉ hủy được khi còn PENDING.
-    -- DONE chỉ có trong dữ liệu mẫu, để thử trường hợp hủy đơn không hợp lệ.
+    -- MVP không có trang quản lý: đơn mới là PENDING, chủ đơn hủy được khi còn PENDING.
     status       VARCHAR(10) NOT NULL DEFAULT 'PENDING'
-                 CHECK (status IN ('PENDING', 'DONE', 'CANCELLED')),
+                 CHECK (status IN ('PENDING', 'CANCELLED')),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     cancelled_at TIMESTAMPTZ,
     CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL))
@@ -49,10 +46,11 @@ CREATE TABLE orders (
 CREATE INDEX orders_user_idx ON orders (user_id, created_at DESC);
 
 CREATE TABLE order_items (
-    order_id   BIGINT  NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
-    dish_id    BIGINT  NOT NULL REFERENCES dishes (id),
-    quantity   INTEGER NOT NULL CHECK (quantity > 0),
-    unit_price INTEGER NOT NULL CHECK (unit_price > 0),  -- giá lúc đặt: món đổi giá sau thì đơn cũ vẫn đúng
+    order_id   BIGINT       NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    dish_id    BIGINT       NOT NULL REFERENCES dishes (id),
+    dish_name  VARCHAR(100) NOT NULL,                       -- tên lúc đặt, cùng lý do với unit_price
+    quantity   INTEGER      NOT NULL CHECK (quantity > 0),
+    unit_price INTEGER      NOT NULL CHECK (unit_price > 0), -- giá lúc đặt: món đổi giá sau thì đơn cũ vẫn đúng
     PRIMARY KEY (order_id, dish_id)
 );
 
