@@ -1,3 +1,20 @@
 /target/
 /.idea/
 *.iml
+# Mật khẩu CSDL (chỉ commit db.properties.example)
+src/main/resources/db.properties
+
+# Maven
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
