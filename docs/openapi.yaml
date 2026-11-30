@@ -1,0 +1,504 @@
+openapi: 3.1.0
+info:
+  title: Canteen Order API
+  version: 1.0.0-draft
+  description: |
+    API MVP cho Seminar Servlet Nhóm 5. Xem api-contract.md để biết quy ước triển khai,
+    vòng đời session và giao dịch đặt đơn. Response JSON dùng UTF-8.
+servers:
+  - url: http://localhost:8080/canteen
+    description: Context mặc định của canteen.war trên Tomcat
+security:
+  - sessionCookie: []
+  - rememberCookie: []
+tags:
+  - name: Xác thực
+  - name: Thực đơn
+  - name: Giỏ hàng
+  - name: Đơn hàng
+paths:
+  /api/auth/register:
+    post:
+      tags: [Xác thực]
+      operationId: register
+      summary: Đăng ký và mở session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+            example: { name: Minh, email: minh@example.com, password: canteen-demo }
+      responses:
+        '201':
+          description: Đã tạo tài khoản và mở session.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookies' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '409':
+          description: EMAIL_ALREADY_EXISTS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/auth/login:
+    post:
+      tags: [Xác thực]
+      operationId: login
+      summary: Đăng nhập và tùy chọn ghi nhớ
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+            example: { email: minh@example.com, password: canteen-demo, rememberMe: true }
+      responses:
+        '200':
+          description: Đăng nhập thành công.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookies' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/auth/logout:
+    post:
+      tags: [Xác thực]
+      operationId: logout
+      summary: Đăng xuất và chuyển về thực đơn
+      responses:
+        '303':
+          description: Session và cookie xác thực đã hết hiệu lực.
+          headers:
+            Location:
+              required: true
+              schema: { type: string, example: '/canteen/' }
+            Set-Cookie: { $ref: '#/components/headers/SessionCookies' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/auth/me:
+    get:
+      tags: [Xác thực]
+      operationId: getCurrentUser
+      summary: Lấy tài khoản hiện tại
+      responses:
+        '200':
+          description: Tài khoản hiện tại.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/dishes:
+    get:
+      tags: [Thực đơn]
+      operationId: listDishes
+      summary: Xem thực đơn, lọc danh mục và tìm tên món
+      security: []
+      parameters:
+        - name: category
+          in: query
+          description: Bỏ qua danh mục nếu tham số rỗng.
+          schema: { type: string, enum: ['', mon-chinh, mon-nhe, do-uong] }
+          example: mon-chinh
+        - name: q
+          in: query
+          description: Tìm chuỗi con sau khi trim, bỏ qua hoa/thường và giữ dấu tiếng Việt.
+          schema: { type: string, maxLength: 100 }
+          example: cơm gà
+      responses:
+        '200':
+          description: Danh sách theo id tăng dần. Mảng rỗng nếu không có kết quả.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DishSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/dishes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Thực đơn]
+      operationId: getDish
+      summary: Xem chi tiết một món
+      security: []
+      responses:
+        '200':
+          description: Chi tiết món.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DishDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/DishNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/cart:
+    get:
+      tags: [Giỏ hàng]
+      operationId: getCart
+      summary: Xem giỏ trong session
+      responses:
+        '200': { $ref: '#/components/responses/CartResult' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/cart/items:
+    post:
+      tags: [Giỏ hàng]
+      operationId: addCartItem
+      summary: Thêm món hoặc cộng số lượng vào dòng đã có
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddCartInput' }
+            example: { dishId: 1, quantity: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/CartResult' }
+        '400':
+          description: INVALID_JSON, VALIDATION_ERROR hoặc CART_QUANTITY_LIMIT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '404': { $ref: '#/components/responses/DishNotFound' }
+        '409': { $ref: '#/components/responses/DishUnavailable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/cart/items/{dishId}:
+    parameters:
+      - name: dishId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    put:
+      tags: [Giỏ hàng]
+      operationId: updateCartItem
+      summary: Đặt số lượng mới cho món trong giỏ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartQuantityInput' }
+            example: { quantity: 2 }
+      responses:
+        '200': { $ref: '#/components/responses/CartResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '404':
+          description: CART_ITEM_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409': { $ref: '#/components/responses/DishUnavailable' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Giỏ hàng]
+      operationId: deleteCartItem
+      summary: Xóa một món khỏi giỏ
+      description: Cùng ID vẫn trả 200 nếu dòng món đã được xóa.
+      responses:
+        '200': { $ref: '#/components/responses/CartResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/orders:
+    post:
+      tags: [Đơn hàng]
+      operationId: placeOrder
+      summary: Tạo đơn từ giỏ hàng
+      description: Giỏ chỉ được xóa sau khi giao dịch ghi đơn thành công.
+      responses:
+        '201':
+          description: Đã tạo đơn PENDING.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '400':
+          description: CART_EMPTY
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '409': { $ref: '#/components/responses/DishUnavailable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/orders/my:
+    get:
+      tags: [Đơn hàng]
+      operationId: listMyOrders
+      summary: Xem danh sách đơn của tài khoản hiện tại
+      responses:
+        '200':
+          description: Đơn mới nhất trước, sắp xếp theo createdAt rồi id giảm dần.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Đơn hàng]
+      operationId: cancelOrder
+      summary: Chủ đơn hủy đơn đang chờ
+      responses:
+        '200':
+          description: Đã cập nhật đơn thành CANCELLED.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403':
+          description: ORDER_FORBIDDEN hoặc ORIGIN_NOT_ALLOWED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: ORDER_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: ORDER_NOT_PENDING
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+    rememberCookie:
+      type: apiKey
+      in: cookie
+      name: CANTEEN_REMEMBER
+  headers:
+    SessionCookies:
+      description: Một header Set-Cookie cho mỗi cookie được cấp hoặc hết hạn.
+      schema: { type: string }
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+  responses:
+    BadRequest:
+      description: VALIDATION_ERROR hoặc INVALID_JSON nếu thao tác nhận JSON
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    AuthRequired:
+      description: AUTH_REQUIRED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    OriginForbidden:
+      description: ORIGIN_NOT_ALLOWED
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    DishNotFound:
+      description: DISH_NOT_FOUND
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    DishUnavailable:
+      description: DISH_UNAVAILABLE
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnsupportedMediaType:
+      description: UNSUPPORTED_MEDIA_TYPE
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InternalError:
+      description: INTERNAL_ERROR
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    CartResult:
+      description: Giỏ hiện tại hoặc giỏ sau thay đổi.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Cart' }
+  schemas:
+    Id:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+      example: 1
+    Money:
+      type: integer
+      minimum: 0
+      description: Số nguyên theo VND.
+      example: 35000
+    Quantity:
+      type: integer
+      minimum: 1
+      maximum: 99
+      example: 2
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string, example: Dữ liệu chưa hợp lệ. }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+    RegisterInput:
+      type: object
+      required: [name, email, password]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: Backend kiểm tra tối đa 72 byte UTF-8.
+          writeOnly: true
+    LoginInput:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          description: Backend kiểm tra tối đa 72 byte UTF-8.
+          writeOnly: true
+        rememberMe: { type: boolean, default: false }
+    UserResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, name, email]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            name: { type: string, example: Minh }
+            email: { type: string, format: email, example: minh@example.com }
+    DishSummary:
+      type: object
+      required: [id, name, category, price, imageUrl, available]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, example: Cơm gà xối mỡ }
+        category: { type: string, enum: [mon-chinh, mon-nhe, do-uong] }
+        price: { $ref: '#/components/schemas/Money' }
+        imageUrl: { type: [string, 'null'], example: null }
+        available: { type: boolean, example: true }
+    DishDetail:
+      allOf:
+        - $ref: '#/components/schemas/DishSummary'
+        - type: object
+          required: [description]
+          properties:
+            description: { type: string, example: Cơm nóng và đùi gà giòn. }
+    AddCartInput:
+      type: object
+      required: [dishId, quantity]
+      additionalProperties: false
+      properties:
+        dishId: { $ref: '#/components/schemas/Id' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+    CartQuantityInput:
+      type: object
+      required: [quantity]
+      additionalProperties: false
+      properties:
+        quantity: { $ref: '#/components/schemas/Quantity' }
+    LineItem:
+      type: object
+      required: [dishId, name, price, quantity, subtotal]
+      properties:
+        dishId: { $ref: '#/components/schemas/Id' }
+        name: { type: string, example: Cơm gà xối mỡ }
+        price: { $ref: '#/components/schemas/Money' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        subtotal: { $ref: '#/components/schemas/Money' }
+    CartItem:
+      allOf:
+        - $ref: '#/components/schemas/LineItem'
+        - type: object
+          required: [available]
+          properties:
+            available: { type: boolean, example: true }
+    Cart:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CartItem' }
+        total: { $ref: '#/components/schemas/Money' }
+    Order:
+      type: object
+      required: [id, status, createdAt, total, items]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [PENDING, CANCELLED] }
+        createdAt: { type: string, format: date-time, example: '2026-11-28T08:30:00Z' }
+        total: { $ref: '#/components/schemas/Money' }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/LineItem' }
+    OrderResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Order' }

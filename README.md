@@ -1,5 +1,10 @@
 # Canteen Order
 
+## Wireframe và API contract
+
+- [Wireframe tương tác](wireframe/index.html) đi qua sáu màn hình gồm thực đơn, chi tiết món, đăng ký, đăng nhập, giỏ hàng và đơn của tôi. Mở `wireframe/index.html` bằng trình duyệt để chạy với dữ liệu mô phỏng. Tài khoản mẫu `minh@example.com` hoặc `trang@example.com` dùng mật khẩu `canteen-demo`.
+- [API contract MVP](docs/api-contract.md) mô tả 13 thao tác, JSON request/response, mã lỗi và ánh xạ giữa màn hình với endpoint. [OpenAPI 3.1](docs/openapi.yaml) có thể dùng để import vào Postman.
+
 ## Chạy Hello Servlet trên Windows
 
 Cần JDK 17 và bản **Core ZIP** của Apache Tomcat 10.1. Maven Wrapper tải Maven ở lần chạy đầu. [Tải Tomcat 10.1](https://tomcat.apache.org/download-10.cgi)
