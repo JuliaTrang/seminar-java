@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Đăng nhập hoặc tạo tài khoản đặt món tại Canteen Order.">
+  <title>Đăng nhập · Canteen Order</title>
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <script src="js/auth.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        Canteen Order
+      </a>
+    </div>
+  </header>
+
+  <main class="shell auth-layout" id="main" tabindex="-1">
+    <div class="auth-panel">
+      <section id="auth-view" aria-labelledby="auth-title">
+        <h1 id="auth-title">Đăng nhập</h1>
+        <nav class="auth-switch" aria-label="Tài khoản">
+          <a id="login-link" href="auth.html" aria-current="page">Đăng nhập</a>
+          <a id="register-link" href="auth.html?mode=register">Đăng ký</a>
+        </nav>
+
+        <form id="auth-form" method="post">
+          <div class="field" data-register-only hidden>
+            <label for="name">Tên hiển thị</label>
+            <input id="name" name="name" required minlength="2" maxlength="100"
+                   autocomplete="name" aria-describedby="name-error" disabled>
+            <p class="field-error" id="name-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" required maxlength="254"
+                   autocomplete="username" aria-describedby="email-error">
+            <p class="field-error" id="email-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="password">Mật khẩu</label>
+            <input id="password" name="password" type="password" required
+                   autocomplete="current-password" aria-describedby="password-error">
+            <p class="field-hint" id="password-hint" data-register-only hidden>Từ 8 ký tự, tối đa 72 byte UTF-8.</p>
+            <p class="field-error" id="password-error" hidden></p>
+          </div>
+
+          <div class="field" data-register-only hidden>
+            <label for="confirm-password">Nhập lại mật khẩu</label>
+            <input id="confirm-password" name="confirmPassword" type="password" required
+                   autocomplete="new-password" aria-describedby="confirm-password-error" disabled>
+            <p class="field-error" id="confirm-password-error" hidden></p>
+          </div>
+
+          <label class="check-field" data-login-only>
+            <input id="remember-me" name="rememberMe" type="checkbox"> Ghi nhớ đăng nhập
+          </label>
+
+          <p class="form-error" id="form-error" role="alert" hidden></p>
+          <button class="button primary-button" type="submit" disabled>Đăng nhập</button>
+        </form>
+        <noscript><p class="form-error">Bật JavaScript để sử dụng biểu mẫu tài khoản.</p></noscript>
+      </section>
+
+      <section id="account-view" aria-labelledby="account-title" hidden>
+        <h1 id="account-title" tabindex="-1">Tài khoản</h1>
+        <p class="account-email" id="account-email"></p>
+        <form id="logout-form" method="post">
+          <button class="button secondary-button" type="submit">Đăng xuất</button>
+        </form>
+      </section>
+    </div>
+
+    <figure class="auth-photo">
+      <img src="images/canteen-rice.jpg" alt="Cơm tấm với sườn nướng, bì, chả trứng và dưa leo" fetchpriority="high">
+      <figcaption>Cơm tấm sườn bì chả</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
