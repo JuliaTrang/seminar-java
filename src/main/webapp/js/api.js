@@ -63,3 +63,18 @@ export const authApi = {
   currentUser: () => requestJson("api/auth/me"),
   logoutUrl: appUrl("api/auth/logout")
 };
+
+export const dishApi = {
+  list: ({ category = "", q = "" } = {}) => {
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (q.trim()) params.set("q", q.trim());
+    const query = params.toString();
+    return requestJson(query ? `api/dishes?${query}` : "api/dishes");
+  },
+  get: id => requestJson(`api/dishes/${encodeURIComponent(id)}`)
+};
+
+export const cartApi = {
+  addItem: (dishId, quantity = 1) => requestJson("api/cart/items", { method: "POST", body: { dishId, quantity } })
+};
