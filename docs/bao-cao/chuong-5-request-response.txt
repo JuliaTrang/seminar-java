@@ -1,0 +1,7 @@
+Chuong 5 - Request va Response (ban nhap, Trang)
+
+Claude Doc: https://claude.ai/artifact/7bQQgsEyJkPBvWkjRpjsAh
+
+Noi dung: 5.1 Duong di cua mot request, 5.2 HttpServletRequest, 5.3 HttpServletResponse,
+5.4 Thiet ke REST, 5.5 Vi du tu ma nguon (DishServlet, OrderServlet, AuthServlet), 5.6 Kiem thu va tom tat.
+Cap nhat: 06/12/2026. Minh ghep vao file Word bao cao khi xong ban chinh thuc.
