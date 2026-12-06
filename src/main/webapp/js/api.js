@@ -78,3 +78,8 @@ export const dishApi = {
 export const cartApi = {
   addItem: (dishId, quantity = 1) => requestJson("api/cart/items", { method: "POST", body: { dishId, quantity } })
 };
+
+export const ordersApi = {
+  mine: () => requestJson("api/orders/my"),
+  cancel: id => requestJson(`api/orders/${encodeURIComponent(id)}/cancel`, { method: "PUT" })
+};

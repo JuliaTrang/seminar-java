@@ -94,18 +94,23 @@ async function addToCart(dish, button) {
 }
 
 function askToSignIn(dish) {
+  signInThenReturn({ dishId: dish.id, name: dish.name });
+}
+
+// Remembers this page, plus the dish to add if there is one, then opens the login page.
+export function signInThenReturn(add = {}) {
   try {
     sessionStorage.setItem(pendingKey, JSON.stringify({
-      dishId: dish.id, name: dish.name, returnTo: location.pathname + location.search, savedAt: Date.now()
+      ...add, returnTo: location.pathname + location.search, savedAt: Date.now()
     }));
   } catch {
-    // Without storage the user signs in and presses the button again.
+    // Without storage the user signs in and opens the page again.
   }
   location.assign(appUrl("auth.html"));
 }
 
-// auth.js always lands on the menu after login. Per the API contract, go back to the page where the user
-// pressed "Thêm vào giỏ" and send that add exactly once.
+// auth.js always lands on the menu after login. Per the API contract, go back to the page that asked for
+// login and, if the user pressed "Thêm vào giỏ" there, send that add exactly once.
 export async function resumePendingAdd() {
   if (!await accountReady) return;
   const pending = readPending();
@@ -115,6 +120,7 @@ export async function resumePendingAdd() {
     return;
   }
   clearPending();
+  if (pending.dishId === undefined) return;
   try {
     await cartApi.addItem(pending.dishId);
     showFeedback(`Đã thêm ${pending.name} vào giỏ.`);
@@ -126,7 +132,8 @@ export async function resumePendingAdd() {
 function readPending() {
   try {
     const pending = JSON.parse(sessionStorage.getItem(pendingKey));
-    if (pending && Date.now() - pending.savedAt < pendingMaxAge && Number.isSafeInteger(pending.dishId)
+    if (pending && Date.now() - pending.savedAt < pendingMaxAge
+        && (pending.dishId === undefined || Number.isSafeInteger(pending.dishId))
         && typeof pending.returnTo === "string" && pending.returnTo.startsWith(appPath)) {
       return pending;
     }
