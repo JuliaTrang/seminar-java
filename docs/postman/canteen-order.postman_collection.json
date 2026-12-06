@@ -1,0 +1,1745 @@
+{
+  "info": {
+    "name": "Canteen Order API",
+    "description": "Postman collection cho 13 thao tác trong `docs/api-contract.md` của seminar Java Servlet, Nhóm 5.\n\nChạy cả collection bằng **Run collection** theo thứ tự thư mục 1 → 5. Mỗi request có test kiểm tra status, `error.code` và cấu trúc `data` theo contract. Script chung ở mức collection kiểm tra mọi response JSON có `charset=UTF-8` và route auth, giỏ, đơn có `Cache-Control: no-store`.\n\nĐổi biến `baseUrl` nếu Tomcat dùng cổng hoặc context path khác. Hướng dẫn chi tiết ở `docs/postman/README.md`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Kiểm tra chung cho mọi request.",
+          "const url = pm.request.url.toString();",
+          "if (pm.response.code !== 303) {",
+          "  pm.test('Body là JSON UTF-8', () => {",
+          "    pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^application\\/json;\\s*charset=utf-8$/i);",
+          "  });",
+          "}",
+          "if (/\\/api\\/(auth|cart|orders)/.test(url)) {",
+          "  pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/canteen",
+      "type": "string",
+      "description": "Địa chỉ ứng dụng, gồm cả context path của WAR"
+    },
+    {
+      "key": "demoEmail",
+      "value": "minh@example.com",
+      "type": "string",
+      "description": "Tài khoản mẫu trong database/02_seed.sql"
+    },
+    {
+      "key": "otherEmail",
+      "value": "trang@example.com",
+      "type": "string",
+      "description": "Tài khoản mẫu thứ hai, dùng để thử 403"
+    },
+    {
+      "key": "demoPassword",
+      "value": "canteen-demo",
+      "type": "string",
+      "description": "Mật khẩu chung của 2 tài khoản mẫu"
+    },
+    {
+      "key": "newPassword",
+      "value": "canteen-test-123",
+      "type": "string",
+      "description": "Mật khẩu cho tài khoản đăng ký mới"
+    },
+    {
+      "key": "newEmail",
+      "value": "",
+      "type": "string",
+      "description": "Tự sinh khi chạy \"Đăng ký tài khoản mới\""
+    },
+    {
+      "key": "newEmailUpper",
+      "value": "",
+      "type": "string",
+      "description": "Tự sinh"
+    },
+    {
+      "key": "dishId",
+      "value": "1",
+      "type": "string",
+      "description": "Món còn bán thứ nhất, cập nhật từ \"Danh sách món\""
+    },
+    {
+      "key": "secondDishId",
+      "value": "2",
+      "type": "string",
+      "description": "Món còn bán thứ hai"
+    },
+    {
+      "key": "thirdDishId",
+      "value": "3",
+      "type": "string",
+      "description": "Món còn bán thứ ba"
+    },
+    {
+      "key": "soldOutDishId",
+      "value": "7",
+      "type": "string",
+      "description": "Món đã hết (stock = 0)"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string",
+      "description": "Đơn vừa đặt, hoặc đơn PENDING mới nhất"
+    },
+    {
+      "key": "cancelledOrderId",
+      "value": "",
+      "type": "string",
+      "description": "Một đơn đã hủy của Minh, lấy từ \"Đơn của tôi\""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Xác thực",
+      "description": "Route của Minh (SM4). Chạy theo thứ tự: tạo tài khoản mới với email ngẫu nhiên, thử các lỗi, đăng xuất, rồi đăng nhập `minh@example.com` có ghi nhớ để dùng cho các thư mục sau.\n\nPostman tự lưu cookie `JSESSIONID` và `CANTEEN_REMEMBER` theo domain, nên các request sau dùng lại session mà không cần thêm header.",
+      "item": [
+        {
+          "name": "Đăng ký tài khoản mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách Postman\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Email mới mỗi lần chạy để không bị 409.",
+                  "pm.collectionVariables.set('newEmail', `postman.${Date.now()}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('data có đúng id, name, email', () => {",
+                  "  const user = pm.response.json().data;",
+                  "  pm.expect(user).to.have.all.keys('id', 'name', 'email');",
+                  "  pm.expect(user.id).to.be.a('number');",
+                  "  pm.expect(user.email).to.eql(pm.collectionVariables.get('newEmail').toLowerCase());",
+                  "});",
+                  "pm.test('Đăng ký chưa cấp cookie ghi nhớ', () => {",
+                  "  pm.expect(pm.response.headers.all().some(h => /^set-cookie$/i.test(h.key) && /CANTEEN_REMEMBER=[^;]+/.test(h.value) && !/Max-Age=0/i.test(h.value))).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký trùng email (khác hoa thường) → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Gửi lại email vừa đăng ký nhưng viết hoa. Backend chuẩn hóa chữ thường trước khi kiểm tra trùng.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách Postman\",\n  \"email\": \"{{newEmailUpper}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('newEmailUpper', pm.collectionVariables.get('newEmail').toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 409 EMAIL_ALREADY_EXISTS', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('EMAIL_ALREADY_EXISTS');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký sai dữ liệu → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Tên quá ngắn sau khi trim, email sai định dạng, mật khẩu 7 ký tự. Lỗi trả theo từng trường trong `error.fields`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" A \",\n  \"email\": \"khong-phai-email\",\n  \"password\": \"1234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('error.fields có name, email, password', () => {",
+                  "  pm.expect(pm.response.json().error.fields).to.include.keys('name', 'email', 'password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng ký có trường lạ → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Trường ngoài contract (ở đây là `role`) bị từ chối, không bị bỏ qua.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khách Postman\",\n  \"email\": \"role.test@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('error.fields có role', () => {",
+                  "  pm.expect(pm.response.json().error.fields).to.include.keys('role');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Người đang đăng nhập",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "Đăng ký thành công thì đăng nhập luôn qua session."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data có đúng id, name, email', () => {",
+                  "  const user = pm.response.json().data;",
+                  "  pm.expect(user).to.have.all.keys('id', 'name', 'email');",
+                  "  pm.expect(user.id).to.be.a('number');",
+                  "  pm.expect(user.email).to.eql(pm.collectionVariables.get('newEmail').toLowerCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất → 303",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout",
+            "description": "Body rỗng. Postman không tự đi theo redirect ở request này để thấy được `303` và header `Location`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 303 See Other', () => pm.response.to.have.status(303));",
+                  "pm.test('Location trỏ về trang thực đơn', () => {",
+                  "  const context = pm.variables.get('baseUrl').replace(/^https?:\\/\\/[^/]+/, '');",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(context + '/');",
+                  "});",
+                  "pm.test('Body rỗng', () => pm.expect(pm.response.text()).to.eql(''));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Người đang đăng nhập sau khi đăng xuất → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 AUTH_REQUIRED', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('AUTH_REQUIRED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập sai mật khẩu → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"sai-mat-khau\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 INVALID_CREDENTIALS', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('INVALID_CREDENTIALS');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập email không tồn tại → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Cùng mã lỗi với sai mật khẩu, để không lộ email nào đã có tài khoản.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"khong-ton-tai@example.com\",\n  \"password\": \"canteen-demo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 INVALID_CREDENTIALS', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('INVALID_CREDENTIALS');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập sai Content-Type → 415",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"minh@example.com\", \"password\": \"canteen-demo\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 415 UNSUPPORTED_MEDIA_TYPE', () => {",
+                  "  pm.response.to.have.status(415);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('UNSUPPORTED_MEDIA_TYPE');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập JSON hỏng → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"minh@example.com\", \"password\": ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 INVALID_JSON', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('INVALID_JSON');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập bằng GET → 405",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 405 METHOD_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(405);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Header Allow: POST', () => pm.expect(pm.response.headers.get('Allow')).to.eql('POST'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng nhập có ghi nhớ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"{{demoPassword}}\",\n  \"rememberMe\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data có đúng id, name, email', () => {",
+                  "  const user = pm.response.json().data;",
+                  "  pm.expect(user).to.have.all.keys('id', 'name', 'email');",
+                  "  pm.expect(user.id).to.be.a('number');",
+                  "  pm.expect(user.email).to.eql(pm.collectionVariables.get('demoEmail').toLowerCase());",
+                  "});",
+                  "pm.test('Cấp cookie CANTEEN_REMEMBER có HttpOnly', () => {",
+                  "  const cookie = pm.response.headers.all().find(h => /^set-cookie$/i.test(h.key) && /^CANTEEN_REMEMBER=/.test(h.value));",
+                  "  pm.expect(cookie, 'thiếu Set-Cookie CANTEEN_REMEMBER').to.exist;",
+                  "  pm.expect(cookie.value).to.match(/HttpOnly/i);",
+                  "  pm.expect(cookie.value).to.match(/SameSite=Lax/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Thực đơn",
+      "description": "Route công khai của Trang (ST1–ST3), không cần đăng nhập. Request đầu lưu ID món còn bán và món đã hết vào biến collection để các thư mục sau dùng.",
+      "item": [
+        {
+          "name": "Danh sách món",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data;",
+                  "pm.test('Mỗi món đúng cấu trúc, sắp theo id tăng dần', () => {",
+                  "  pm.expect(list).to.be.an('array').that.is.not.empty;",
+                  "  list.forEach((dish, i) => {",
+                  "    pm.expect(dish).to.have.all.keys('id', 'name', 'category', 'price', 'imageUrl', 'available');",
+                  "    pm.expect(Number.isInteger(dish.price)).to.be.true;",
+                  "    if (i > 0) pm.expect(dish.id).to.be.above(list[i - 1].id);",
+                  "  });",
+                  "});",
+                  "const onSale = list.filter(dish => dish.available);",
+                  "const soldOut = list.find(dish => !dish.available);",
+                  "pm.test('Có đủ 3 món còn bán và 1 món hết để thử giỏ', () => {",
+                  "  pm.expect(onSale.length).to.be.at.least(3);",
+                  "  pm.expect(soldOut).to.exist;",
+                  "});",
+                  "if (onSale.length >= 3 && soldOut) {",
+                  "  pm.collectionVariables.set('dishId', onSale[0].id);",
+                  "  pm.collectionVariables.set('secondDishId', onSale[1].id);",
+                  "  pm.collectionVariables.set('thirdDishId', onSale[2].id);",
+                  "  pm.collectionVariables.set('soldOutDishId', soldOut.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc theo danh mục",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes?category=do-uong"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Chỉ có món đồ uống', () => {",
+                  "  const list = pm.response.json().data;",
+                  "  pm.expect(list).to.not.be.empty;",
+                  "  list.forEach(dish => pm.expect(dish.category).to.eql('do-uong'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tìm theo tên, không phân biệt hoa thường",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes?q=CƠM GÀ",
+            "description": "Tìm chuỗi con theo tên, bỏ qua hoa/thường nhưng giữ dấu tiếng Việt."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mọi món tìm được đều chứa \"cơm gà\"', () => {",
+                  "  const list = pm.response.json().data;",
+                  "  pm.expect(list).to.not.be.empty;",
+                  "  list.forEach(dish => pm.expect(dish.name.toLowerCase()).to.include('cơm gà'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc và tìm không có kết quả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes?category=do-uong&q=cơm",
+            "description": "Món phải thỏa cả hai điều kiện. Không có kết quả vẫn là `200` với mảng rỗng."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data là mảng rỗng', () => pm.expect(pm.response.json().data).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh mục không hợp lệ → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes?category=lau"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('error.fields có category', () => {",
+                  "  pm.expect(pm.response.json().error.fields).to.include.keys('category');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết món",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes/{{dishId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Có thêm description', () => {",
+                  "  const dish = pm.response.json().data;",
+                  "  pm.expect(dish.id).to.eql(Number(pm.collectionVariables.get('dishId')));",
+                  "  pm.expect(dish).to.have.all.keys('id', 'name', 'category', 'description', 'price', 'imageUrl', 'available');",
+                  "  pm.expect(dish.description).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Món không tồn tại → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 404 DISH_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('DISH_NOT_FOUND');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ID món sai định dạng → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes/abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm món bằng POST → 405",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/dishes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 405 METHOD_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(405);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Header Allow: GET', () => pm.expect(pm.response.headers.get('Allow')).to.eql('GET'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Giỏ hàng",
+      "description": "Route của Minh (SM6), cần đăng nhập. Giỏ nằm trong session, nên chạy sau thư mục 1 để có session mới với giỏ trống.\n\n**Trạng thái 06/12:** Cart API chưa có nên các request ở đây trả `404`. Khi SM6 merge, cả thư mục phải xanh mà không cần sửa collection.",
+      "item": [
+        {
+          "name": "Xem giỏ",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm 2 phần món thứ nhất",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishId\": {{dishId}},\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món {{dishId}} có số lượng 2', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('dishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm 1 phần món thứ hai",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishId\": {{secondDishId}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món {{secondDishId}} có số lượng 1', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('secondDishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm món đã hết → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishId\": {{soldOutDishId}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 409 DISH_UNAVAILABLE', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('DISH_UNAVAILABLE');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Số lượng 0 → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishId\": {{dishId}},\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('error.fields có quantity', () => {",
+                  "  pm.expect(pm.response.json().error.fields).to.include.keys('quantity');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cộng quá 99 phần → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": "Món thứ nhất đã có 2 phần, thêm 98 phần thì vượt giới hạn 99.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dishId\": {{dishId}},\n  \"quantity\": 98\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 CART_QUANTITY_LIMIT', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('CART_QUANTITY_LIMIT');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi số lượng món thứ nhất thành 3",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{dishId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món {{dishId}} có số lượng 3', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('dishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi số lượng món chưa có trong giỏ → 404",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{thirdDishId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 404 CART_ITEM_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('CART_ITEM_NOT_FOUND');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xóa món thứ hai",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart/items/{{secondDishId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món {{secondDishId}} có số lượng mới', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('secondDishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'không còn dòng món này').to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xóa lại món thứ hai vẫn thành công",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart/items/{{secondDishId}}",
+            "description": "DELETE lặp lại với cùng ID vẫn trả `200` và giỏ hiện tại."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món {{secondDishId}} có số lượng mới', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('secondDishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'không còn dòng món này').to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Đơn hàng",
+      "description": "Route của Trang (ST5), cần đăng nhập. Đặt đơn từ giỏ của thư mục 3, xem lịch sử, rồi hủy.\n\n**Trạng thái 06/12:** `GET /api/orders/my` và `PUT /api/orders/{id}/cancel` đã chạy. `POST /api/orders` chờ Cart API nên đang trả `404`. Khi đó \"Đơn của tôi\" lấy đơn `PENDING` mới nhất (nếu có) để thử hủy, không có thì bỏ qua request hủy.",
+      "item": [
+        {
+          "name": "Đặt đơn",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Body rỗng. Backend đọc giỏ trong session, ghi đơn trong một transaction rồi mới xóa giỏ."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 201 Created', () => pm.response.to.have.status(201));",
+                  "const checkOrder = order => {",
+                  "  pm.expect(order).to.have.all.keys('id', 'status', 'createdAt', 'total', 'items');",
+                  "  pm.expect(['PENDING', 'CANCELLED']).to.include(order.status);",
+                  "  pm.expect(Number.isNaN(Date.parse(order.createdAt))).to.be.false;",
+                  "  let sum = 0;",
+                  "  order.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(order.total).to.eql(sum);",
+                  "};",
+                  "pm.test('Đơn mới ở trạng thái PENDING, có món thứ nhất x3', () => {",
+                  "  const order = pm.response.json().data;",
+                  "  checkOrder(order);",
+                  "  pm.expect(order.status).to.eql('PENDING');",
+                  "  const line = order.items.find(item => item.dishId === Number(pm.collectionVariables.get('dishId')));",
+                  "  pm.expect(line.quantity).to.eql(3);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('orderId', pm.response.json().data.id);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('orderId');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt đơn khi giỏ trống → 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 CART_EMPTY', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('CART_EMPTY');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giỏ trống sau khi đặt",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ rỗng', () => pm.expect(pm.response.json().data).to.eql({ items: [], total: 0 }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn của tôi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const checkOrder = order => {",
+                  "  pm.expect(order).to.have.all.keys('id', 'status', 'createdAt', 'total', 'items');",
+                  "  pm.expect(['PENDING', 'CANCELLED']).to.include(order.status);",
+                  "  pm.expect(Number.isNaN(Date.parse(order.createdAt))).to.be.false;",
+                  "  let sum = 0;",
+                  "  order.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(order.total).to.eql(sum);",
+                  "};",
+                  "const list = pm.response.json().data;",
+                  "pm.test('Mỗi đơn đúng cấu trúc, mới nhất trước', () => {",
+                  "  pm.expect(list).to.be.an('array');",
+                  "  list.forEach((order, i) => {",
+                  "    checkOrder(order);",
+                  "    if (i > 0) pm.expect(Date.parse(order.createdAt)).to.be.at.most(Date.parse(list[i - 1].createdAt));",
+                  "  });",
+                  "});",
+                  "const orderId = pm.collectionVariables.get('orderId');",
+                  "if (orderId) {",
+                  "  pm.test('Có đơn vừa đặt', () => pm.expect(list.map(o => o.id)).to.include(Number(orderId)));",
+                  "} else {",
+                  "  const pending = list.find(order => order.status === 'PENDING');",
+                  "  if (pending) pm.collectionVariables.set('orderId', pending.id);",
+                  "}",
+                  "const cancelled = list.find(order => order.status === 'CANCELLED');",
+                  "pm.test('Có ít nhất 1 đơn đã hủy (dữ liệu mẫu của Minh)', () => pm.expect(cancelled).to.exist);",
+                  "if (cancelled) pm.collectionVariables.set('cancelledOrderId', cancelled.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+            "description": "Body rỗng. Chỉ chủ đơn hủy được, và chỉ khi đơn còn `PENDING`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('orderId')) {",
+                  "  console.log('Không có đơn PENDING để hủy, bỏ qua request này.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const checkOrder = order => {",
+                  "  pm.expect(order).to.have.all.keys('id', 'status', 'createdAt', 'total', 'items');",
+                  "  pm.expect(['PENDING', 'CANCELLED']).to.include(order.status);",
+                  "  pm.expect(Number.isNaN(Date.parse(order.createdAt))).to.be.false;",
+                  "  let sum = 0;",
+                  "  order.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(order.total).to.eql(sum);",
+                  "};",
+                  "pm.test('Đơn chuyển sang CANCELLED', () => {",
+                  "  const order = pm.response.json().data;",
+                  "  checkOrder(order);",
+                  "  pm.expect(order.id).to.eql(Number(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(order.status).to.eql('CANCELLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn đã hủy → 409",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{cancelledOrderId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 409 ORDER_NOT_PENDING', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('ORDER_NOT_PENDING');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn không tồn tại → 404",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/999999999/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 404 ORDER_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('ORDER_NOT_FOUND');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ID đơn sai định dạng → 400",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/abc/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('error.fields có id', () => {",
+                  "  pm.expect(pm.response.json().error.fields).to.include.keys('id');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn bằng GET → 405",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{cancelledOrderId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 405 METHOD_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(405);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('Header Allow: PUT', () => pm.expect(pm.response.headers.get('Allow')).to.eql('PUT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn từ origin lạ → 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{cancelledOrderId}}/cancel",
+            "description": "Giả lập một trang web khác gửi request thay đổi trạng thái kèm cookie của người dùng. `AuthFilter` chặn trước khi tới servlet."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 403 ORIGIN_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('ORIGIN_NOT_ALLOWED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Phân quyền và đăng xuất",
+      "description": "Đổi sang tài khoản `trang@example.com`, thử hủy đơn của Minh, rồi đăng xuất và kiểm tra các route cần đăng nhập đều trả `401`.",
+      "item": [
+        {
+          "name": "Đăng nhập tài khoản khác",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"{{demoPassword}}\",\n  \"rememberMe\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data có đúng id, name, email', () => {",
+                  "  const user = pm.response.json().data;",
+                  "  pm.expect(user).to.have.all.keys('id', 'name', 'email');",
+                  "  pm.expect(user.id).to.be.a('number');",
+                  "  pm.expect(user.email).to.eql(pm.collectionVariables.get('otherEmail').toLowerCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn của người khác → 403",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/{{cancelledOrderId}}/cancel",
+            "description": "Đơn tồn tại nhưng thuộc Minh. Backend kiểm tra chủ đơn trước trạng thái, nên trả `403` chứ không phải `409`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 403 ORDER_FORBIDDEN', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('ORDER_FORBIDDEN');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout",
+            "description": "Body rỗng. Postman không tự đi theo redirect ở request này để thấy được `303` và header `Location`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 303 See Other', () => pm.response.to.have.status(303));",
+                  "pm.test('Location trỏ về trang thực đơn', () => {",
+                  "  const context = pm.variables.get('baseUrl').replace(/^https?:\\/\\/[^/]+/, '');",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(context + '/');",
+                  "});",
+                  "pm.test('Body rỗng', () => pm.expect(pm.response.text()).to.eql(''));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Xem đơn khi chưa đăng nhập → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders/my"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 AUTH_REQUIRED', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('AUTH_REQUIRED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem giỏ khi chưa đăng nhập → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 AUTH_REQUIRED', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('AUTH_REQUIRED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất khi chưa đăng nhập → 401",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 401 AUTH_REQUIRED', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('AUTH_REQUIRED');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    }
+  ]
+}
