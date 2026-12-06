@@ -1,0 +1,8 @@
+Chương 11 – Ứng dụng minh họa Canteen Order (bản nháp, Trang)
+
+Claude Doc: https://claude.ai/artifact/ENiDMU4BQR2cwRoNfHnqDZ
+
+Nội dung: 11.1 Yêu cầu · 11.2 Kiến trúc (sơ đồ Filter → Servlet → DAO → PostgreSQL) · 11.3 Cơ sở dữ liệu ·
+11.4 API (13 thao tác) · 11.5 Các đoạn code chính · 11.6 Kết quả và kiểm thử · 11.7 Hướng dẫn chạy.
+Kế hoạch đánh số chương này là 11, file Word hiện để là 12. Cart API và POST /api/orders ghi là "đang làm".
+Cập nhật 06/12/2026. Minh ghép vào file Word báo cáo khi chốt bản chính thức.
