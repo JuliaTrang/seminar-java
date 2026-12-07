@@ -189,6 +189,14 @@ Khi truyền cả hai tham số, mỗi món phải thỏa cả hai. Danh sách s
 
 ## Giỏ hàng
 
+### Quy ước giữa Cart API (SM6) và Order API (ST5)
+
+Giỏ thuộc `HttpSession` đã đăng nhập. Attribute `cart` có kiểu `Map<Long, Integer>`. Mỗi khóa là `dishId`, giá trị là số lượng từ 1 đến 99. Giỏ giữ thứ tự thêm món. Khi chưa có attribute, đọc giỏ trả map rỗng. Giá, tên và tình trạng còn bán được đọc từ bảng `dishes`.
+
+Cart API và `POST /api/orders` cùng dùng `synchronized (session)` trên session hiện tại. Khi đặt đơn, giữ khóa từ lúc đọc `SessionCart.snapshot(session)` đến khi transaction kết thúc. Chỉ gọi `SessionCart.clear(session)` sau khi DB commit thành công. Khi rollback, giỏ vẫn còn nguyên để khách chỉnh sửa hoặc đặt lại.
+
+### Dữ liệu trả về
+
 Bốn thao tác dùng cùng cấu trúc giỏ sau khi xử lý. `price` là giá hiện hành của một phần, `subtotal = price × quantity` và `total` là tổng các dòng. MVP giữ bản ghi món và dùng `available` để đánh dấu hết món, nên một món đang có trong giỏ vẫn hiện để khách có thể xóa.
 
 ### GET `/api/cart`
