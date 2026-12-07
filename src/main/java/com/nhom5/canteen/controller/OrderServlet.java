@@ -5,10 +5,12 @@ import com.nhom5.canteen.listener.DatabaseContextListener;
 import com.nhom5.canteen.model.Order;
 import com.nhom5.canteen.util.JsonUtil;
 import com.nhom5.canteen.util.AuthSessions;
+import com.nhom5.canteen.util.SessionCart;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -37,7 +39,11 @@ public class OrderServlet extends HttpServlet {
         String pathInfo = request.getPathInfo();
         Matcher cancel = pathInfo == null ? null : CANCEL_PATH.matcher(pathInfo);
         try {
-            if ("/my".equals(pathInfo)) {
+            if (pathInfo == null || "/".equals(pathInfo)) {
+                if (allows(request, response, "POST")) {
+                    place(request, userId, response);
+                }
+            } else if ("/my".equals(pathInfo)) {
                 if (allows(request, response, "GET")) {
                     JsonUtil.data(response, HttpServletResponse.SC_OK, requireOrders().findByUser(userId));
                 }
@@ -55,6 +61,38 @@ public class OrderServlet extends HttpServlet {
                 JsonUtil.internalError(response);
             }
         }
+    }
+
+    // The cart lock is held from reading the cart until the transaction ends, as agreed with the Cart API (#9).
+    // Two clicks on "Đặt đơn" then make one order; the second finds the cart empty.
+    private void place(HttpServletRequest request, long userId, HttpServletResponse response)
+            throws IOException, SQLException {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            JsonUtil.authRequired(response);
+            return;
+        }
+        Order placed;
+        synchronized (session) {
+            Map<Long, Integer> cart = SessionCart.snapshot(session);
+            if (cart.isEmpty()) {
+                JsonUtil.error(response, HttpServletResponse.SC_BAD_REQUEST, "CART_EMPTY", "Giỏ hàng đang trống.");
+                return;
+            }
+            placed = requireOrders().place(userId, cart);
+            if (placed == null) {
+                // Rolled back: the cart stays as it was so the user can drop the dish and order again.
+                JsonUtil.error(response, HttpServletResponse.SC_CONFLICT, "DISH_UNAVAILABLE",
+                        "Có món trong giỏ đã hết hoặc không đủ phần.");
+                return;
+            }
+            try {
+                SessionCart.clear(session);
+            } catch (IllegalStateException loggedOut) {
+                // The session ended after the commit, and its cart with it. The order still stands.
+            }
+        }
+        JsonUtil.data(response, HttpServletResponse.SC_CREATED, placed);
     }
 
     private void cancel(String rawId, long userId, HttpServletResponse response) throws IOException, SQLException {
