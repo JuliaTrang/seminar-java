@@ -1,5 +1,5 @@
-# Kết nối CSDL cho Canteen Order. Tên key theo HikariCP, nên listener chỉ cần:
-#   new HikariDataSource(new HikariConfig("/db.properties"))
+# DatabaseContextListener đọc file cấu hình theo context-param dbConfigPath trong web.xml.
+# Các key dưới đây là thuộc tính của HikariCP.
 #
 # Cách dùng: copy file này thành db.properties (cùng thư mục) rồi điền mật khẩu.
 # db.properties nằm trong .gitignore: KHÔNG commit mật khẩu lên GitHub, gửi riêng qua chat.
