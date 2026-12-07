@@ -80,17 +80,17 @@ public class CartServlet extends HttpServlet {
             }
         }
 
+        boolean removedMissing = quantities.keySet().retainAll(dishes.keySet());
         List<Item> items = new ArrayList<>(quantities.size());
         long total = 0;
         for (var entry : quantities.entrySet()) {
             CartDishDao.Dish dish = dishes.get(entry.getKey());
-            if (dish == null) throw new SQLException("Cart references a missing dish");
             int quantity = entry.getValue();
             long subtotal = (long) dish.price() * quantity;
             items.add(new Item(entry.getKey(), dish.name(), dish.price(), quantity, subtotal, dish.available()));
             total += subtotal;
         }
-        if (command.action() != CartRequest.Action.VIEW) SessionCart.replace(session, quantities);
+        if (removedMissing || command.action() != CartRequest.Action.VIEW) SessionCart.replace(session, quantities);
         return new Cart(items, total);
     }
 
