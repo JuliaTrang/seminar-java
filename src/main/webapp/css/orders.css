@@ -34,10 +34,6 @@
 .order-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .order-total { margin-left: .3rem; font-size: 1.1rem; }
 
-.danger-button { border-color: #efc7c3; background: var(--paper); color: var(--danger); }
-.danger-button:hover { background: var(--danger-soft); }
-.danger-button:disabled { border-color: var(--line); background: var(--canvas); color: var(--muted); cursor: wait; }
-
 .cancel-dialog { width: min(100% - 2rem, 26rem); color: inherit; }
 .cancel-dialog::backdrop { background: rgb(16 32 28 / 48%); }
 .cancel-form { display: grid; gap: 1rem; }
