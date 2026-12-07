@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class OrderDao {
     private static final String ORDER_COLUMNS = """
@@ -39,22 +40,113 @@ public class OrderDao {
         }
     }
 
+    // One transaction: take each dish off the stock at its current price, then write the order and its lines.
+    // Returns null when a dish is missing or has too few portions; everything is rolled back then.
+    public Order place(long userId, Map<Long, Integer> cart) throws SQLException {
+        String takeStock = "UPDATE dishes SET stock = stock - ? WHERE id = ? AND stock >= ? RETURNING name, price";
+        String insertOrder = "INSERT INTO orders (user_id) VALUES (?) RETURNING id";
+        String insertItem = """
+                INSERT INTO order_items (order_id, dish_id, dish_name, quantity, unit_price)
+                VALUES (?, ?, ?, ?, ?)
+                """;
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                // Rows are locked in id order, so two orders sharing dishes never wait on each other in a cycle.
+                Map<Long, Integer> byId = new TreeMap<>(cart);
+                List<Order.Item> lines = new ArrayList<>(byId.size());
+                try (var statement = connection.prepareStatement(takeStock)) {
+                    for (var entry : byId.entrySet()) {
+                        statement.setInt(1, entry.getValue());
+                        statement.setLong(2, entry.getKey());
+                        statement.setInt(3, entry.getValue());
+                        try (var rows = statement.executeQuery()) {
+                            if (!rows.next()) {
+                                connection.rollback();
+                                return null;
+                            }
+                            int price = rows.getInt("price");
+                            lines.add(new Order.Item(entry.getKey(), rows.getString("name"), price, entry.getValue(),
+                                    price * entry.getValue()));
+                        }
+                    }
+                }
+
+                long orderId;
+                try (var statement = connection.prepareStatement(insertOrder)) {
+                    statement.setLong(1, userId);
+                    try (var rows = statement.executeQuery()) {
+                        rows.next();
+                        orderId = rows.getLong("id");
+                    }
+                }
+                try (var statement = connection.prepareStatement(insertItem)) {
+                    for (Order.Item line : lines) {
+                        statement.setLong(1, orderId);
+                        statement.setLong(2, line.dishId());
+                        statement.setString(3, line.name());
+                        statement.setInt(4, line.quantity());
+                        statement.setInt(5, line.price());
+                        statement.addBatch();
+                    }
+                    statement.executeBatch();
+                }
+
+                Order order = findById(connection, orderId);
+                connection.commit();
+                return order;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     // Owner and status are checked in the UPDATE itself, so only one of two concurrent cancels succeeds.
-    // Returns null when nothing was cancelled; findState then tells the caller why.
+    // The portions go back on stock in the same transaction. Returns null when nothing was cancelled;
+    // findState then tells the caller why.
     public Order cancel(long orderId, long userId) throws SQLException {
         String sql = """
                 UPDATE orders SET status = 'CANCELLED', cancelled_at = now()
                 WHERE id = ? AND user_id = ? AND status = 'PENDING'
                 """;
+        // Dish rows are locked in id order first, the same order place() uses, so the two cannot deadlock.
+        String lockDishes = """
+                SELECT d.id FROM dishes d JOIN order_items i ON i.dish_id = d.id
+                WHERE i.order_id = ? ORDER BY d.id FOR UPDATE OF d
+                """;
+        String restock = """
+                UPDATE dishes d SET stock = d.stock + i.quantity
+                FROM order_items i WHERE i.order_id = ? AND d.id = i.dish_id
+                """;
         try (var connection = dataSource.getConnection()) {
-            try (var statement = connection.prepareStatement(sql)) {
-                statement.setLong(1, orderId);
-                statement.setLong(2, userId);
-                if (statement.executeUpdate() == 0) {
-                    return null;
+            connection.setAutoCommit(false);
+            try {
+                try (var statement = connection.prepareStatement(sql)) {
+                    statement.setLong(1, orderId);
+                    statement.setLong(2, userId);
+                    if (statement.executeUpdate() == 0) {
+                        connection.rollback();
+                        return null;
+                    }
                 }
+                for (String step : List.of(lockDishes, restock)) {
+                    try (var statement = connection.prepareStatement(step)) {
+                        statement.setLong(1, orderId);
+                        statement.execute();
+                    }
+                }
+                Order order = findById(connection, orderId);
+                connection.commit();
+                return order;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
             }
-            return findById(connection, orderId);
         }
     }
 
