@@ -1,9 +1,25 @@
 # Canteen Order
 
+## Nguồn ảnh minh họa
+
+Ảnh *Cơm tấm sườn bì chả* trên màn hình đăng nhập và đăng ký được tạo bằng OpenAI ImageGen ngày 02/12/2026 cho dự án Canteen Order của Nhóm 5. Bản dùng trong ứng dụng được chuyển từ PNG sang JPEG. [Xem ảnh canteen-rice.jpg](src/main/webapp/images/canteen-rice.jpg)
+
 ## Wireframe và API contract
 
 - [Wireframe tương tác](wireframe/index.html) đi qua sáu màn hình gồm thực đơn, chi tiết món, đăng ký, đăng nhập, giỏ hàng và đơn của tôi. Mở `wireframe/index.html` bằng trình duyệt để chạy với dữ liệu mô phỏng. Tài khoản mẫu `minh@example.com` hoặc `trang@example.com` dùng mật khẩu `canteen-demo`.
 - [API contract MVP](docs/api-contract.md) mô tả 13 thao tác, JSON request/response, mã lỗi và ánh xạ giữa màn hình với endpoint. [OpenAPI 3.1](docs/openapi.yaml) có thể dùng để import vào Postman.
+
+## Cấu hình kết nối PostgreSQL
+
+Trước lần build đầu tiên, mở PowerShell ở thư mục repo. Nếu chưa có `src/main/resources/db.properties`, tạo file từ mẫu:
+
+```powershell
+Copy-Item -LiteralPath '.\src\main\resources\db.properties.example' -Destination '.\src\main\resources\db.properties'
+```
+
+Trong file vừa tạo, điền `jdbcUrl`, `username` và `password` của database. Với Supabase, lấy thông tin **Session pooler** trong mục **Connect**. Giữ file chứa mật khẩu trên máy cá nhân. Maven đóng gói file này vào `WEB-INF/classes/db.properties` trong WAR, nên mỗi khi đổi cấu hình, hãy build và triển khai lại WAR.
+
+Khi ứng dụng khởi động, kiểm tra log Tomcat. Dòng `HikariCP connection pool started` xác nhận ứng dụng đã khởi tạo pool kết nối. Nếu thấy `Database configuration missing at /WEB-INF/classes/db.properties. Skipping HikariCP startup.`, kiểm tra lại tên và vị trí file trước khi build.
 
 ## Chạy Hello Servlet trên Windows
 

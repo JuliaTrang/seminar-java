@@ -117,7 +117,7 @@ HTTP/1.1 303 See Other
 Location: /canteen/
 ```
 
-`Location` dẫn đến trang thực đơn theo context thực tế. FE gửi bằng form `POST` để trình duyệt tự chuyển trang bằng `GET`. **Lỗi** · `401 AUTH_REQUIRED`.
+`Location` dẫn đến trang thực đơn theo context thực tế. FE gửi bằng form `POST` để trình duyệt tự chuyển trang bằng `GET`. Khi phiên đã hết hạn, gửi form vẫn xóa cookie và trả `303`. Lời gọi API ngoài luồng form trả `401 AUTH_REQUIRED` nếu chưa đăng nhập.
 
 ### GET `/api/auth/me`
 
