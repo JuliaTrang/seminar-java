@@ -1,0 +1,10 @@
+Slide phần Trang – Request/Response, REST, demo, kết luận (bản nháp)
+
+Claude Slides: https://claude.ai/artifact/FPCT29WhLU11ttPmFq6gE6
+Tải PPTX hoặc PDF trong menu Share › Export của deck.
+
+Nội dung (10 slide, khoảng 12 phút): bìa · đường đi của một request · đọc request (HttpServletRequest) ·
+viết response (HttpServletResponse) · REST và method · hủy đơn: một request, bốn status code ·
+demo 7 bước · Servlet ngày nay (Spring, DispatcherServlet) · ba điều rút ra · cảm ơn, hỏi đáp.
+Mỗi slide có ghi chú người nói (thời lượng, ý cần nói, câu hỏi hay gặp ở slide cuối).
+Cập nhật 06/12/2026. Ghép với slide của Minh khi chốt bản nộp (PPTX + PDF).
