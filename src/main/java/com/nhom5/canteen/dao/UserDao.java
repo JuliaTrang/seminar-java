@@ -15,16 +15,24 @@ public class UserDao {
 
     public record Credentials(User user, String passwordHash) {}
 
-    public User create(String name, String email, String passwordHash) throws SQLException {
+    public User create(String name, String email, String passwordHash, String previousTokenHash) throws SQLException {
+        // Revoke the browser's previous token only if the new account was created.
         String sql = """
-                INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)
-                ON CONFLICT (email) DO NOTHING
-                RETURNING id, full_name, email
+                WITH created AS (
+                    INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)
+                    ON CONFLICT (email) DO NOTHING
+                    RETURNING id, full_name, email
+                ), revoked AS (
+                    UPDATE users SET remember_token_hash = NULL, remember_expires_at = NULL
+                    WHERE remember_token_hash = ? AND EXISTS (SELECT 1 FROM created)
+                )
+                SELECT id, full_name, email FROM created
                 """;
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setString(1, name);
             statement.setString(2, email);
             statement.setString(3, passwordHash);
+            statement.setString(4, previousTokenHash);
             try (var rows = statement.executeQuery()) {
                 return rows.next() ? readUser(rows) : null;
             }

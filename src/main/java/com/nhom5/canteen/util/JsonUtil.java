@@ -11,10 +11,13 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public final class AuthJson {
-    private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
+public final class JsonUtil {
+    private static final Gson GSON = new GsonBuilder()
+            .setStrictness(Strictness.STRICT)
+            .serializeNulls()
+            .create();
 
-    private AuthJson() {}
+    private JsonUtil() {}
 
     public static JsonElement read(HttpServletRequest request) throws IOException {
         return GSON.fromJson(request.getReader(), JsonElement.class);

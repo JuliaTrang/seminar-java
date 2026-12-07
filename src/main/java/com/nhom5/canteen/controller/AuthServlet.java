@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.nhom5.canteen.dao.UserDao;
-import com.nhom5.canteen.util.AuthJson;
+import com.nhom5.canteen.util.JsonUtil;
 import com.nhom5.canteen.util.AuthSessions;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -42,12 +42,12 @@ public class AuthServlet extends HttpServlet {
         String expectedMethod = ME_PATH.equals(path) ? "GET" : "POST";
         if (!expectedMethod.equals(request.getMethod())) {
             response.setHeader("Allow", expectedMethod);
-            AuthJson.error(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+            JsonUtil.error(response, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
                     "Phương thức HTTP không được hỗ trợ.");
             return;
         }
         if (!AuthSessions.allowsOrigin(request)) {
-            AuthJson.originNotAllowed(response);
+            JsonUtil.originNotAllowed(response);
             return;
         }
 
@@ -57,16 +57,16 @@ public class AuthServlet extends HttpServlet {
                 case LOGIN_PATH -> login(request, response);
                 case LOGOUT_PATH -> logout(request, response);
                 case ME_PATH -> me(request, response);
-                default -> AuthJson.error(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND",
+                default -> JsonUtil.error(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND",
                         "Không tìm thấy API.");
             }
         } catch (InputError invalid) {
-            AuthJson.error(response, invalid.status, invalid.code, invalid.getMessage(), invalid.fields);
+            JsonUtil.error(response, invalid.status, invalid.code, invalid.getMessage(), invalid.fields);
         } catch (SQLException | RuntimeException e) {
             getServletContext().log("Authentication request failed for " + path, e);
             if (!response.isCommitted()) {
                 response.resetBuffer();
-                AuthJson.internalError(response);
+                JsonUtil.internalError(response);
             }
         }
     }
@@ -74,16 +74,18 @@ public class AuthServlet extends HttpServlet {
     private void register(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException, InputError {
         AuthInput input = readInput(request, true);
         UserDao users = requireUsers();
-        UserDao.User user = users.create(input.name(), input.email(), BCrypt.hashpw(input.password(), BCrypt.gensalt()));
+        String previousHash = AuthSessions.rememberTokenHash(request);
+        UserDao.User user = users.create(input.name(), input.email(),
+                BCrypt.hashpw(input.password(), BCrypt.gensalt()), previousHash);
         if (user == null) {
-            AuthJson.error(response, HttpServletResponse.SC_CONFLICT, "EMAIL_ALREADY_EXISTS", "Email đã được sử dụng.");
+            JsonUtil.error(response, HttpServletResponse.SC_CONFLICT, "EMAIL_ALREADY_EXISTS", "Email đã được sử dụng.");
             return;
         }
         AuthSessions.signIn(request, user.id());
-        if (AuthSessions.rememberTokenHash(request) != null) {
+        if (previousHash != null) {
             AuthSessions.clearRememberCookie(request, response);
         }
-        AuthJson.data(response, HttpServletResponse.SC_CREATED, user);
+        JsonUtil.data(response, HttpServletResponse.SC_CREATED, user);
     }
 
     private void login(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException, InputError {
@@ -92,7 +94,7 @@ public class AuthServlet extends HttpServlet {
         UserDao.Credentials credentials = users.findCredentials(input.email());
         String passwordHash = credentials == null ? DUMMY_HASH : credentials.passwordHash();
         if (!BCrypt.checkpw(input.password(), passwordHash) || credentials == null) {
-            AuthJson.error(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_CREDENTIALS",
+            JsonUtil.error(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_CREDENTIALS",
                     "Email hoặc mật khẩu không đúng.");
             return;
         }
@@ -108,7 +110,7 @@ public class AuthServlet extends HttpServlet {
             AuthSessions.clearRememberCookie(request, response);
         }
         AuthSessions.signIn(request, user.id());
-        AuthJson.data(response, HttpServletResponse.SC_OK, user);
+        JsonUtil.data(response, HttpServletResponse.SC_OK, user);
     }
 
     private void logout(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException {
@@ -128,10 +130,10 @@ public class AuthServlet extends HttpServlet {
         UserDao.User user = userId == null ? null : requireUsers().findById(userId);
         if (user == null) {
             AuthSessions.invalidate(request);
-            AuthJson.authRequired(response);
+            JsonUtil.authRequired(response);
             return;
         }
-        AuthJson.data(response, HttpServletResponse.SC_OK, user);
+        JsonUtil.data(response, HttpServletResponse.SC_OK, user);
     }
 
     private UserDao requireUsers() throws SQLException {
@@ -151,7 +153,7 @@ public class AuthServlet extends HttpServlet {
 
         JsonElement json;
         try {
-            json = AuthJson.read(request);
+            json = JsonUtil.read(request);
         } catch (JsonSyntaxException e) {
             throw invalidJson();
         }

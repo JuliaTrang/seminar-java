@@ -1,6 +1,6 @@
 package com.nhom5.canteen.filter;
 
-import com.nhom5.canteen.util.AuthJson;
+import com.nhom5.canteen.util.JsonUtil;
 import com.nhom5.canteen.util.AuthSessions;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -22,7 +22,12 @@ public class AuthFilter extends HttpFilter {
         }
         response.setHeader("Cache-Control", "no-store");
         if (!AuthSessions.allowsOrigin(request)) {
-            AuthJson.originNotAllowed(response);
+            JsonUtil.originNotAllowed(response);
+            return;
+        }
+        // A browser logout form should reach the redirect even after the session expires.
+        if ("/api/auth/logout".equals(request.getServletPath()) && isFormSubmission(request)) {
+            chain.doFilter(request, response);
             return;
         }
 
@@ -31,14 +36,21 @@ public class AuthFilter extends HttpFilter {
             userId = AuthSessions.resolveUserId(request);
         } catch (SQLException e) {
             request.getServletContext().log("Remembered sign-in could not be restored", e);
-            AuthJson.internalError(response);
+            JsonUtil.internalError(response);
             return;
         }
         if (userId == null) {
-            AuthJson.authRequired(response);
+            JsonUtil.authRequired(response);
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean isFormSubmission(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        return "navigate".equals(request.getHeader("Sec-Fetch-Mode"))
+                || (contentType != null
+                    && "application/x-www-form-urlencoded".equalsIgnoreCase(contentType.split(";", 2)[0].strip()));
     }
 
     private boolean usesUnsupportedAuthMethod(HttpServletRequest request) {
