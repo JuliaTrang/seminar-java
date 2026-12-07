@@ -1,0 +1,7 @@
+Chương 5 – Request và Response (bản nháp, Trang)
+
+Claude Doc: https://claude.ai/artifact/7bQQgsEyJkPBvWkjRpjsAh
+
+Nội dung: 5.1 Đường đi của một request · 5.2 HttpServletRequest · 5.3 HttpServletResponse ·
+5.4 Thiết kế REST · 5.5 Ví dụ từ mã nguồn (DishServlet, OrderServlet, AuthServlet) · 5.6 Kiểm thử và tóm tắt.
+Cập nhật 06/12/2026. Minh ghép vào file Word báo cáo khi chốt bản chính thức.

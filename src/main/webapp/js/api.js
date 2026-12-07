@@ -63,3 +63,29 @@ export const authApi = {
   currentUser: () => requestJson("api/auth/me"),
   logoutUrl: appUrl("api/auth/logout")
 };
+
+export const dishApi = {
+  list: ({ category = "", q = "" } = {}) => {
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (q.trim()) params.set("q", q.trim());
+    const query = params.toString();
+    return requestJson(query ? `api/dishes?${query}` : "api/dishes");
+  },
+  get: id => requestJson(`api/dishes/${encodeURIComponent(id)}`)
+};
+
+// Every cart call answers with the whole cart after the change: { items, total }.
+export const cartApi = {
+  get: () => requestJson("api/cart"),
+  addItem: (dishId, quantity = 1) => requestJson("api/cart/items", { method: "POST", body: { dishId, quantity } }),
+  setQuantity: (dishId, quantity) =>
+    requestJson(`api/cart/items/${encodeURIComponent(dishId)}`, { method: "PUT", body: { quantity } }),
+  removeItem: dishId => requestJson(`api/cart/items/${encodeURIComponent(dishId)}`, { method: "DELETE" })
+};
+
+export const ordersApi = {
+  place: () => requestJson("api/orders", { method: "POST" }),
+  mine: () => requestJson("api/orders/my"),
+  cancel: id => requestJson(`api/orders/${encodeURIComponent(id)}/cancel`, { method: "PUT" })
+};

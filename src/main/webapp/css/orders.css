@@ -1,0 +1,40 @@
+/* "Đơn của tôi" page. Header, panels and notices come from menu.css. */
+
+.order-list { display: grid; gap: 1rem; }
+.order-list[aria-busy="true"] { opacity: .55; }
+
+.order-card {
+  display: grid;
+  gap: .8rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--paper);
+}
+
+.order-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.order-title { margin: 0; font-size: 1.15rem; }
+.order-time { color: var(--muted); font-size: .88rem; }
+
+.order-status {
+  padding: .2rem .6rem;
+  border-radius: 1rem;
+  background: #fff1ce;
+  color: #694811;
+  font-size: .84rem;
+  font-weight: 650;
+}
+
+.order-status.cancelled { background: #f1ecec; color: #684b4b; }
+
+.order-lines { display: grid; gap: .3rem; margin: 0; padding: .8rem 0 0; border-top: 1px solid var(--line); list-style: none; }
+.order-lines li { display: flex; justify-content: space-between; gap: .75rem; }
+.order-lines li span:last-child { white-space: nowrap; }
+
+.order-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.order-total { margin-left: .3rem; font-size: 1.1rem; }
+
+.cancel-dialog { width: min(100% - 2rem, 26rem); color: inherit; }
+.cancel-dialog::backdrop { background: rgb(16 32 28 / 48%); }
+.cancel-form { display: grid; gap: 1rem; }
+.cancel-form h2 { margin: 0; font-size: 1.25rem; }

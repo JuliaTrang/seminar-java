@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Thực đơn căn tin: tìm món, lọc theo danh mục và thêm vào giỏ.">
+  <title>Thực đơn · Canteen Order</title>
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/menu.css">
+  <script src="js/menu.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        Canteen Order
+      </a>
+      <nav class="site-nav" aria-label="Điều hướng chính">
+        <a class="nav-link" href="./" aria-current="page">Thực đơn</a>
+        <a class="nav-link" href="cart.html">Giỏ hàng <span class="cart-count" id="cart-count" hidden></span></a>
+        <a class="nav-link" href="orders.html">Đơn của tôi</a>
+        <div class="account" id="account"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell page" id="main" tabindex="-1">
+    <header class="page-heading">
+      <h1>Thực đơn</h1>
+      <p>Tìm món theo tên hoặc lọc theo danh mục. Món đã hết vẫn hiện để bạn biết, nhưng chưa thêm vào giỏ được.</p>
+    </header>
+
+    <form class="filters" id="menu-filters" role="search" action="./" method="get">
+      <div class="field">
+        <label for="dish-search">Tên món</label>
+        <input id="dish-search" name="q" type="search" maxlength="100" placeholder="Ví dụ: cơm gà" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="dish-category">Danh mục</label>
+        <select id="dish-category" name="category">
+          <option value="">Tất cả danh mục</option>
+          <option value="mon-chinh">Món chính</option>
+          <option value="mon-nhe">Món nhẹ</option>
+          <option value="do-uong">Đồ uống</option>
+        </select>
+      </div>
+      <button class="button secondary-button" type="submit">Tìm món</button>
+    </form>
+
+    <p class="results-count" id="menu-status" role="status"></p>
+
+    <div class="notice" id="menu-error" role="alert" hidden>
+      <p id="menu-error-text"></p>
+      <button class="button secondary-button compact-button" id="menu-retry" type="button">Thử lại</button>
+    </div>
+
+    <section class="dish-grid" id="dish-grid" aria-label="Các món trong thực đơn"></section>
+
+    <section class="panel empty" id="menu-empty" hidden>
+      <h2>Không tìm thấy món</h2>
+      <p class="muted">Thử từ khóa khác hoặc chọn lại danh mục.</p>
+      <button class="button secondary-button" id="menu-clear" type="button">Xóa bộ lọc</button>
+    </section>
+    <noscript><p class="notice">Bật JavaScript để xem thực đơn.</p></noscript>
+  </main>
+
+  <div class="toast" id="feedback" role="status"></div>
+
+  <template id="dish-card-template">
+    <article class="dish-card">
+      <a class="dish-media" tabindex="-1" aria-hidden="true"></a>
+      <div class="dish-body">
+        <p class="dish-category"></p>
+        <h2 class="dish-name"><a></a></h2>
+        <div class="dish-bottom"><span class="price"></span></div>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

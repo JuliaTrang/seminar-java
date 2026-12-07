@@ -1,0 +1,193 @@
+/* Menu and dish detail pages. Colors and buttons come from layout.css. */
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4rem;
+  margin-left: auto;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: .4rem .75rem;
+  border-radius: .55rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nav-link:hover, .nav-link[aria-current="page"] { background: var(--soft); color: var(--accent); }
+.account { display: flex; align-items: center; gap: .55rem; }
+.account form { margin: 0; }
+.account-name {
+  max-width: 12rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cart-count {
+  min-width: 1.45rem;
+  margin-left: .35rem;
+  padding: 0 .4rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: .78rem;
+  line-height: 1.45rem;
+  text-align: center;
+}
+
+.compact-button { min-height: 2.5rem; padding: .4rem .85rem; }
+.danger-button { border-color: #efc7c3; background: var(--paper); color: var(--danger); }
+.danger-button:hover { background: var(--danger-soft); }
+.danger-button:disabled { border-color: var(--line); background: var(--canvas); color: var(--muted); cursor: wait; }
+.sold-out-button { border-color: var(--line); background: var(--canvas); color: var(--muted); cursor: not-allowed; }
+
+.page { padding-block: clamp(1.4rem, 4vw, 2.75rem) 3.5rem; }
+.page:focus { outline: none; }
+.page-heading { margin-bottom: 1.5rem; }
+.page-heading h1, .detail-panel h1, .empty h1 {
+  font-size: clamp(2rem, 4.5vw, 3.1rem);
+  line-height: 1.1;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+.page-heading p { max-width: 44rem; margin-top: .5rem; color: var(--muted); }
+.muted { color: var(--muted); }
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 15rem) auto;
+  align-items: end;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--paper);
+}
+
+.field { display: grid; gap: .35rem; }
+.field label { font-size: .92rem; font-weight: 600; }
+.field input, .field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .6rem .8rem;
+  border: 1px solid #aab8af;
+  border-radius: .65rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.results-count { min-height: 1.5em; margin-block: 1.1rem .75rem; color: var(--muted); font-size: .9rem; }
+
+.dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+.dish-grid[aria-busy="true"] { opacity: .55; }
+
+.dish-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--paper);
+}
+
+.dish-media { display: block; aspect-ratio: 4 / 3; text-decoration: none; }
+.dish-visual { display: grid; width: 100%; height: 100%; place-items: center; object-fit: cover; }
+.dish-placeholder { background: var(--soft); color: var(--accent); }
+.dish-placeholder[data-category="mon-nhe"] { background: #fbf0dc; color: #7a5212; }
+.dish-placeholder[data-category="do-uong"] { background: #e3eff5; color: #1f5a75; }
+.dish-placeholder span { font: 700 clamp(2.4rem, 6vw, 3.4rem)/1 Georgia, serif; }
+.sold-out .dish-placeholder { background: #eef0ec; color: #8a968f; }
+.sold-out img.dish-visual { opacity: .6; }
+
+.dish-body { display: grid; flex: 1; align-content: start; gap: .3rem; padding: 1rem; }
+.dish-category { color: var(--muted); font-size: .82rem; font-weight: 600; }
+.dish-name { margin: 0; font-size: 1.12rem; line-height: 1.3; }
+.dish-name a { color: inherit; text-decoration: none; }
+.dish-name a:hover { text-decoration: underline; }
+.dish-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  margin-top: auto;
+  padding-top: .75rem;
+}
+
+.price { color: var(--accent); font-weight: 750; white-space: nowrap; }
+
+.panel { padding: clamp(1.1rem, 3vw, 1.75rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); }
+.empty { display: grid; justify-items: start; gap: .65rem; }
+.empty h2 { margin: 0; font-size: 1.2rem; }
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+  padding: .8rem 1rem;
+  border-radius: .75rem;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.back-link { display: inline-block; margin-bottom: 1.1rem; font-weight: 600; }
+#dish-status:empty { display: none; }
+
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.detail-media { aspect-ratio: 4 / 3; overflow: hidden; border: 1px solid var(--line); border-radius: 1.2rem; }
+.detail-media .dish-placeholder span { font-size: clamp(4rem, 12vw, 7rem); }
+.detail-panel {
+  display: grid;
+  gap: .85rem;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  background: var(--paper);
+}
+
+.availability { color: var(--accent); font-size: .92rem; font-weight: 600; }
+.availability.out { color: var(--danger); }
+.detail-price { font-size: 1.65rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+.toast:not(:empty) {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  max-width: min(100% - 2rem, 26rem);
+  padding: .75rem 1rem;
+  border-radius: .7rem;
+  background: #173c30;
+  box-shadow: 0 6px 24px #173c3033;
+  color: #fff;
+}
+
+@media (max-width: 47rem) {
+  .detail-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 34rem) {
+  .header-inner { flex-wrap: wrap; gap: .3rem; padding-block: .45rem; }
+  .header-inner { position: relative; }
+  .site-nav { width: 100%; justify-content: space-between; margin-left: 0; }
+  /* Three links fill the second row, so the account button sits beside the brand. */
+  .account { position: absolute; top: .3rem; right: 0; }
+  .account-name { display: none; }
+  .filters { grid-template-columns: minmax(0, 1fr) auto; }
+  .filters .field:first-child { grid-column: 1 / -1; }
+}

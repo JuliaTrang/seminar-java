@@ -44,3 +44,10 @@ Copy-Item -LiteralPath '.\target\canteen.war' -Destination (Join-Path $env:CATAL
 Mở [http://localhost:8080/canteen/hello](http://localhost:8080/canteen/hello). Kết quả mong đợi là HTTP `200 OK` với nội dung `Hello Servlet!`. Đổi cổng trong URL nếu cấu hình Tomcat dùng cổng khác. Nhấn Ctrl+C trong cửa sổ chạy Tomcat để dừng server.
 
 Trên macOS hoặc Linux, dùng `./mvnw clean package` và chạy `"$CATALINA_HOME/bin/catalina.sh" run` sau khi chép WAR vào `$CATALINA_HOME/webapps`.
+
+## Demo lifecycle và forward (SM7)
+
+1. Khởi động Tomcat và tìm `HelloServlet initialized` trong log. Với `loadOnStartup = 1`, servlet được khởi tạo trước request đầu tiên.
+2. Mở `/canteen/hello` để xem lời chào. Mở tiếp `/canteen/hello/missing`. Trình duyệt hiển thị trang “404 · Không tìm thấy trang” và giữ URL vừa nhập. Trong thẻ Network, request trả HTTP 404. Servlet dùng `RequestDispatcher.forward` để Tomcat đọc trang HTML trong `WEB-INF/errors` ngay trong request này.
+3. Khi Tomcat đang chạy, dùng `python tests/hello_forward.py` để kiểm tra lời chào, trang lỗi và việc chặn truy cập trực tiếp vào file trong `WEB-INF`. Có thể truyền URL gốc của ứng dụng nếu dùng cổng hoặc context khác.
+4. Dừng Tomcat và tìm `HelloServlet destroyed` trong log.

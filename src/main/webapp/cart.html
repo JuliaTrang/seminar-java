@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Giỏ hàng của bạn tại Canteen Order: sửa số lượng, xóa món và đặt đơn.">
+  <title>Giỏ hàng · Canteen Order</title>
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/cart.css">
+  <script src="js/cart.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        Canteen Order
+      </a>
+      <nav class="site-nav" aria-label="Điều hướng chính">
+        <a class="nav-link" href="./">Thực đơn</a>
+        <a class="nav-link" href="cart.html" aria-current="page">Giỏ hàng <span class="cart-count" id="cart-count" data-source="page" hidden></span></a>
+        <a class="nav-link" href="orders.html">Đơn của tôi</a>
+        <div class="account" id="account"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell page" id="main" tabindex="-1">
+    <header class="page-heading">
+      <h1 id="cart-heading" tabindex="-1">Giỏ hàng</h1>
+      <p>Giá tính theo thực đơn hiện tại. Mỗi món tối đa 99 phần.</p>
+    </header>
+
+    <p class="results-count" id="cart-status" role="status">Đang tải giỏ…</p>
+
+    <div class="notice" id="cart-error" role="alert" hidden>
+      <p id="cart-error-text"></p>
+      <button class="button secondary-button compact-button" id="cart-retry" type="button">Thử lại</button>
+    </div>
+
+    <div class="cart-grid" id="cart-content" hidden>
+      <section class="panel" aria-label="Món trong giỏ">
+        <ul class="cart-list" id="cart-list"></ul>
+      </section>
+      <section class="panel summary" aria-labelledby="summary-heading">
+        <div class="summary-row">
+          <h2 id="summary-heading">Tổng cộng</h2>
+          <span class="price summary-total" id="cart-total"></span>
+        </div>
+        <p class="sold-out-note" id="sold-out-note" hidden>Giỏ có món đã hết. Xóa món đó để đặt đơn.</p>
+        <button class="button primary-button" id="place-order" type="button">Đặt đơn</button>
+        <a class="button secondary-button" href="./">Chọn thêm món</a>
+      </section>
+    </div>
+
+    <section class="panel empty" id="cart-empty" hidden>
+      <h2>Giỏ hàng đang trống</h2>
+      <p class="muted">Chọn món từ thực đơn để bắt đầu.</p>
+      <a class="button secondary-button" href="./">Xem thực đơn</a>
+    </section>
+    <noscript><p class="notice">Bật JavaScript để xem giỏ hàng.</p></noscript>
+  </main>
+
+  <div class="toast" id="feedback" role="status"></div>
+
+  <template id="cart-row-template">
+    <li class="cart-row">
+      <div class="cart-info">
+        <h2 class="cart-name"><a></a></h2>
+        <p class="muted cart-unit"></p>
+        <p class="cart-sold-out">Hết món</p>
+      </div>
+      <p class="price cart-subtotal"></p>
+      <div class="cart-actions">
+        <form class="quantity-form">
+          <label>Số lượng</label>
+          <input name="quantity" type="number" inputmode="numeric" min="1" max="99" step="1" required>
+          <button class="button secondary-button compact-button" type="submit">Cập nhật</button>
+        </form>
+        <button class="button danger-button compact-button remove-button" type="button">Xóa</button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

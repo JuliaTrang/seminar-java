@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Chi tiết món ăn tại Canteen Order.">
+  <title>Chi tiết món · Canteen Order</title>
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/menu.css">
+  <script src="js/dish.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Đến nội dung chính</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        Canteen Order
+      </a>
+      <nav class="site-nav" aria-label="Điều hướng chính">
+        <a class="nav-link" href="./" aria-current="page">Thực đơn</a>
+        <a class="nav-link" href="cart.html">Giỏ hàng <span class="cart-count" id="cart-count" hidden></span></a>
+        <a class="nav-link" href="orders.html">Đơn của tôi</a>
+        <div class="account" id="account"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell page" id="main" tabindex="-1">
+    <a class="back-link" href="./">← Thực đơn</a>
+
+    <p class="results-count" id="dish-status" role="status">Đang tải món…</p>
+
+    <div class="detail-grid" id="dish-view" hidden>
+      <div class="detail-media" id="dish-media"></div>
+      <section class="detail-panel" aria-labelledby="dish-name">
+        <p class="dish-category" id="dish-category"></p>
+        <h1 id="dish-name" tabindex="-1"></h1>
+        <p class="detail-description" id="dish-description"></p>
+        <p class="availability" id="dish-availability"></p>
+        <p class="price detail-price" id="dish-price"></p>
+        <div class="actions" id="dish-actions"></div>
+      </section>
+    </div>
+
+    <section class="panel empty" id="dish-missing" hidden>
+      <h1>Không tìm thấy món</h1>
+      <p class="muted">Món này không có trong thực đơn. Bạn có thể chọn món khác.</p>
+      <a class="button secondary-button" href="./">Về thực đơn</a>
+    </section>
+
+    <div class="notice" id="dish-error" role="alert" hidden>
+      <p id="dish-error-text"></p>
+      <button class="button secondary-button compact-button" id="dish-retry" type="button">Thử lại</button>
+    </div>
+    <noscript><p class="notice">Bật JavaScript để xem chi tiết món.</p></noscript>
+  </main>
+
+  <div class="toast" id="feedback" role="status"></div>
+</body>
+</html>
