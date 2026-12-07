@@ -80,6 +80,7 @@ paths:
       tags: [Xác thực]
       operationId: logout
       summary: Đăng xuất và chuyển về thực đơn
+      description: Form đăng xuất của trình duyệt vẫn nhận 303 khi phiên đã hết hạn. Lời gọi API ngoài luồng form cần xác thực.
       responses:
         '303':
           description: Session và cookie xác thực đã hết hiệu lực.
