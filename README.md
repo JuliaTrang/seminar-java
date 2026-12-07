@@ -1,5 +1,9 @@
 # Canteen Order
 
+## Nguồn ảnh minh họa
+
+Ảnh *Cơm tấm sườn bì chả* trên màn hình đăng nhập và đăng ký được tạo bằng OpenAI ImageGen ngày 02/12/2026 cho dự án Canteen Order của Nhóm 5. Bản dùng trong ứng dụng được chuyển từ PNG sang JPEG. [Xem ảnh canteen-rice.jpg](src/main/webapp/images/canteen-rice.jpg)
+
 ## Wireframe và API contract
 
 - [Wireframe tương tác](wireframe/index.html) đi qua sáu màn hình gồm thực đơn, chi tiết món, đăng ký, đăng nhập, giỏ hàng và đơn của tôi. Mở `wireframe/index.html` bằng trình duyệt để chạy với dữ liệu mô phỏng. Tài khoản mẫu `minh@example.com` hoặc `trang@example.com` dùng mật khẩu `canteen-demo`.
