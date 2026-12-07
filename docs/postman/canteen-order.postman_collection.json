@@ -834,7 +834,7 @@
     },
     {
       "name": "3. Giỏ hàng",
-      "description": "Route của Minh (SM6), cần đăng nhập. Giỏ nằm trong session, nên chạy sau thư mục 1 để có session mới với giỏ trống.\n\n**Trạng thái 06/12:** Cart API chưa có nên các request ở đây trả `404`. Khi SM6 merge, cả thư mục phải xanh mà không cần sửa collection.",
+      "description": "Route của Minh (SM6), cần đăng nhập. Giỏ nằm trong session, nên chạy sau thư mục 1 để có session mới với giỏ trống.\n\nCần #9 (SM6) đã merge. Trước đó các request ở đây trả `404`.",
       "item": [
         {
           "name": "Xem giỏ",
@@ -1247,8 +1247,173 @@
     },
     {
       "name": "4. Đơn hàng",
-      "description": "Route của Trang (ST5), cần đăng nhập. Đặt đơn từ giỏ của thư mục 3, xem lịch sử, rồi hủy.\n\n**Trạng thái 06/12:** `GET /api/orders/my` và `PUT /api/orders/{id}/cancel` đã chạy. `POST /api/orders` chờ Cart API nên đang trả `404`. Khi đó \"Đơn của tôi\" lấy đơn `PENDING` mới nhất (nếu có) để thử hủy, không có thì bỏ qua request hủy.",
+      "description": "Route của Trang (ST5), cần đăng nhập. Thử đặt đơn khi món không đủ phần (`409`, giỏ giữ nguyên), đặt đơn từ giỏ của thư mục 3, xem lịch sử, rồi hủy đơn vừa đặt.\n\n`POST /api/orders` cần #9 và #13 đã merge. Trước đó các request đặt đơn trả `404`, và \"Đơn của tôi\" lấy đơn `PENDING` mới nhất (nếu có) để thử hủy, không có thì bỏ qua request hủy.",
       "item": [
+        {
+          "name": "Đổi số lượng món thứ nhất thành 99",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{dishId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Đưa món thứ nhất lên 99 phần, nhiều hơn `stock` của món này trong seed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món thứ nhất có số lượng 99', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('dishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(99);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt đơn khi không đủ phần → 409",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders",
+            "description": "Body rỗng. Transaction trừ `stock` thất bại ở món thứ nhất nên rollback, không ghi đơn nào."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Món thứ nhất trong seed có ít hơn 99 phần, nên transaction trừ stock thất bại và rollback.",
+                  "pm.test('Trả 409 DISH_UNAVAILABLE', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const err = pm.response.json().error;",
+                  "  pm.expect(err.code).to.eql('DISH_UNAVAILABLE');",
+                  "  pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giỏ còn nguyên sau khi đặt thất bại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart",
+            "description": "Backend chỉ xóa giỏ sau khi commit. Rollback thì giỏ vẫn giữ 99 phần để khách sửa lại."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món thứ nhất có số lượng 99', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('dishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(99);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đổi lại số lượng món thứ nhất thành 3",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{dishId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Trả giỏ về như cuối thư mục 3 để đặt đơn thật."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Giỏ đúng cấu trúc, subtotal và total khớp', () => {",
+                  "  const cart = pm.response.json().data;",
+                  "  pm.expect(cart.items).to.be.an('array');",
+                  "  let sum = 0;",
+                  "  cart.items.forEach(item => {",
+                  "    pm.expect(item).to.have.all.keys('dishId', 'name', 'price', 'quantity', 'subtotal', 'available');",
+                  "    pm.expect(item.subtotal).to.eql(item.price * item.quantity);",
+                  "    sum += item.subtotal;",
+                  "  });",
+                  "  pm.expect(cart.total).to.eql(sum);",
+                  "});",
+                  "pm.test('Dòng món thứ nhất có số lượng 3', () => {",
+                  "  const dishId = Number(pm.collectionVariables.get('dishId'));",
+                  "  const line = pm.response.json().data.items.find(item => item.dishId === dishId);",
+                  "  pm.expect(line, 'thiếu dòng món').to.exist;",
+                  "  pm.expect(line.quantity).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Đặt đơn",
           "request": {
@@ -1392,7 +1557,7 @@
             "method": "PUT",
             "header": [],
             "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
-            "description": "Body rỗng. Chỉ chủ đơn hủy được, và chỉ khi đơn còn `PENDING`."
+            "description": "Body rỗng. Chỉ chủ đơn hủy được, và chỉ khi đơn còn `PENDING`. Bản ở #13 trả lại `stock` của các món trong đơn, nên chạy cả collection xong `stock` về như trước."
           },
           "event": [
             {
