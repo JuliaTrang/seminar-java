@@ -8,7 +8,8 @@ def check(base):
     url = urlsplit(base)
     connect = HTTPSConnection if url.scheme == "https" else HTTPConnection
     error_heading = "404 · Không tìm thấy trang"
-    for path, status in [("/hello", 200), ("/hello/missing", 404), ("/WEB-INF/errors/not-found.html", 404)]:
+    for path, status in [("/hello", 200), ("/hello/", 200), ("/hello/missing", 404),
+                         ("/abc", 404), ("/WEB-INF/errors/not-found.html", 404), ("/api/auth/me", 401)]:
         conn = connect(url.hostname, url.port, timeout=10)
         try:
             conn.request("GET", url.path.rstrip("/") + path)
@@ -16,13 +17,14 @@ def check(base):
             body = response.read().decode("utf-8")
             assert response.status == status, (path, response.status)
             assert response.getheader("Location") is None, path
-            if path == "/hello":
+            if status == 200:
                 assert body == "Hello Servlet!", path
-            elif path == "/hello/missing":
+            elif status == 404:
                 assert response.getheader("Content-Type").startswith("text/html"), path
                 assert error_heading in body, path
             else:
-                assert error_heading not in body, path
+                assert response.getheader("Content-Type").startswith("application/json"), path
+                assert "AUTH_REQUIRED" in body, path
             print(f"PASS GET {path} -> {status}")
         finally:
             conn.close()
