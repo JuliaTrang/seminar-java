@@ -40,7 +40,7 @@ Thêm `--env-var baseUrl=http://localhost:9090/canteen` nếu Tomcat dùng cổn
 
 ## Kết quả chạy ngày 07/12
 
-Chạy `npx newman run` (Newman 6) trên Tomcat 10.1.62 + Supabase, WAR build từ nhánh `trang/cart-page`. Nhánh này gồm #9 (Cart API) và #11–#14, nên có đủ 13 thao tác.
+Chạy `npx newman run` (Newman 6) trên Tomcat 10.1.62 + Supabase, WAR build từ `main` sau khi merge #9 (commit `f1c767a`), có đủ 13 thao tác.
 
 | Mục | Đã chạy | Lỗi |
 | --- | --- | --- |
@@ -50,11 +50,9 @@ Chạy `npx newman run` (Newman 6) trên Tomcat 10.1.62 + Supabase, WAR build t�
 
 Đơn tạo ra trong lần chạy đã được request "Hủy đơn" hủy. Đọc lại bảng `dishes` sau khi chạy thì `stock` từng món vẫn bằng seed.
 
-Trên `main` hiện tại, thư mục 3 và các request đặt đơn ở thư mục 4 vẫn trả `404`. Cart API cần #9 đã merge, còn `POST /api/orders` cần cả #9 và #13. Khi chưa đặt được đơn, request "Hủy đơn" lấy đơn `PENDING` mới nhất của Minh, không có thì bỏ qua.
-
 ## Lưu ý
 
 - Mỗi lần chạy tạo thêm một tài khoản `postman.<thời gian>@example.com` trong CSDL.
-- Request "Hủy đơn" hủy đơn thật. Bản ở #13 trả lại `stock` khi hủy (đang chờ chốt), nên chạy cả collection xong `stock` về như trước. Nếu bỏ phần này, mỗi lần chạy món thứ nhất mất 3 phần.
+- Request "Hủy đơn" hủy đơn thật. Hủy đơn trả lại `stock` (#13), nên chạy cả collection xong `stock` về như trước.
 - Request "Đặt đơn khi không đủ phần" đặt 99 phần món thứ nhất, nên cần món này còn dưới 99 phần. Seed đáp ứng điều này (món 1 có 30 phần).
 - Sửa collection trong Postman xong thì **Export** dạng Collection v2.1, ghi đè file này rồi commit.
