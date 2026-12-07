@@ -17,7 +17,8 @@ public class HelloServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
-        if (request.getPathInfo() != null) {
+        String path = request.getPathInfo();
+        if (path != null && !"/".equals(path)) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             response.setCharacterEncoding("UTF-8");
             request.getRequestDispatcher("/WEB-INF/errors/not-found.html").forward(request, response);
