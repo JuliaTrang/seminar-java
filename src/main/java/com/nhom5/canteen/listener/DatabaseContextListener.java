@@ -16,6 +16,11 @@ import java.util.Properties;
 public class DatabaseContextListener implements ServletContextListener {
     public static final String DATA_SOURCE_ATTRIBUTE = DataSource.class.getName();
 
+    // Null when the pool did not start because db.properties is missing.
+    public static DataSource dataSource(ServletContext context) {
+        return context.getAttribute(DATA_SOURCE_ATTRIBUTE) instanceof DataSource dataSource ? dataSource : null;
+    }
+
     @Override
     public void contextInitialized(ServletContextEvent event) {
         ServletContext context = event.getServletContext();

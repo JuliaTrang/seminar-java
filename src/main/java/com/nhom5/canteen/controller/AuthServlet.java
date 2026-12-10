@@ -4,13 +4,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.nhom5.canteen.dao.UserDao;
+import com.nhom5.canteen.listener.DatabaseContextListener;
+import com.nhom5.canteen.service.AuthService;
+import com.nhom5.canteen.service.ServiceException;
 import com.nhom5.canteen.util.JsonUtil;
 import com.nhom5.canteen.util.AuthSessions;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.mindrot.jbcrypt.BCrypt;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,7 +35,13 @@ public class AuthServlet extends HttpServlet {
     private static final Pattern EMAIL = Pattern.compile(
             "[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+"
                     + "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?");
-    private static final String DUMMY_HASH = BCrypt.hashpw("unmatched-password", BCrypt.gensalt());
+
+    private AuthService auth;
+
+    @Override
+    public void init() {
+        auth = new AuthService(DatabaseContextListener.dataSource(getServletContext()));
+    }
 
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -62,6 +70,8 @@ public class AuthServlet extends HttpServlet {
             }
         } catch (InputError invalid) {
             JsonUtil.error(response, invalid.status, invalid.code, invalid.getMessage(), invalid.fields);
+        } catch (ServiceException refused) {
+            JsonUtil.error(response, refused.status(), refused.code(), refused.getMessage(), refused.fields());
         } catch (SQLException | RuntimeException e) {
             getServletContext().log("Authentication request failed for " + path, e);
             if (!response.isCommitted()) {
@@ -71,16 +81,11 @@ public class AuthServlet extends HttpServlet {
         }
     }
 
-    private void register(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException, InputError {
+    private void register(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, SQLException, InputError, ServiceException {
         AuthInput input = readInput(request, true);
-        UserDao users = requireUsers();
         String previousHash = AuthSessions.rememberTokenHash(request);
-        UserDao.User user = users.create(input.name(), input.email(),
-                BCrypt.hashpw(input.password(), BCrypt.gensalt()), previousHash);
-        if (user == null) {
-            JsonUtil.error(response, HttpServletResponse.SC_CONFLICT, "EMAIL_ALREADY_EXISTS", "Email đã được sử dụng.");
-            return;
-        }
+        UserDao.User user = auth.register(input.name(), input.email(), input.password(), previousHash);
         AuthSessions.signIn(request, user.id());
         if (previousHash != null) {
             AuthSessions.clearRememberCookie(request, response);
@@ -88,25 +93,16 @@ public class AuthServlet extends HttpServlet {
         JsonUtil.data(response, HttpServletResponse.SC_CREATED, user);
     }
 
-    private void login(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException, InputError {
+    private void login(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, SQLException, InputError, ServiceException {
         AuthInput input = readInput(request, false);
-        UserDao users = requireUsers();
-        UserDao.Credentials credentials = users.findCredentials(input.email());
-        String passwordHash = credentials == null ? DUMMY_HASH : credentials.passwordHash();
-        if (!BCrypt.checkpw(input.password(), passwordHash) || credentials == null) {
-            JsonUtil.error(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_CREDENTIALS",
-                    "Email hoặc mật khẩu không đúng.");
-            return;
-        }
+        UserDao.User user = auth.login(input.email(), input.password());
 
-        UserDao.User user = credentials.user();
         String previousHash = AuthSessions.rememberTokenHash(request);
         if (input.rememberMe()) {
-            String token = AuthSessions.newRememberToken();
-            users.replaceRememberToken(user.id(), AuthSessions.hashToken(token), AuthSessions.REMEMBER_MAX_AGE, previousHash);
-            AuthSessions.setRememberCookie(request, response, token);
+            AuthSessions.setRememberCookie(request, response, auth.remember(user.id(), previousHash));
         } else {
-            users.revokeRememberToken(previousHash);
+            auth.forget(previousHash);
             AuthSessions.clearRememberCookie(request, response);
         }
         AuthSessions.signIn(request, user.id());
@@ -114,10 +110,7 @@ public class AuthServlet extends HttpServlet {
     }
 
     private void logout(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException {
-        String tokenHash = AuthSessions.rememberTokenHash(request);
-        if (tokenHash != null) {
-            requireUsers().revokeRememberToken(tokenHash);
-        }
+        auth.forget(AuthSessions.rememberTokenHash(request));
         AuthSessions.invalidate(request);
         AuthSessions.clearSessionCookie(request, response);
         AuthSessions.clearRememberCookie(request, response);
@@ -126,22 +119,13 @@ public class AuthServlet extends HttpServlet {
     }
 
     private void me(HttpServletRequest request, HttpServletResponse response) throws IOException, SQLException {
-        Long userId = AuthSessions.currentUserId(request);
-        UserDao.User user = userId == null ? null : requireUsers().findById(userId);
+        UserDao.User user = auth.findUser(AuthSessions.currentUserId(request));
         if (user == null) {
             AuthSessions.invalidate(request);
             JsonUtil.authRequired(response);
             return;
         }
         JsonUtil.data(response, HttpServletResponse.SC_OK, user);
-    }
-
-    private UserDao requireUsers() throws SQLException {
-        UserDao users = AuthSessions.userDao(getServletContext());
-        if (users == null) {
-            throw new SQLException("Database data source is unavailable");
-        }
-        return users;
     }
 
     private AuthInput readInput(HttpServletRequest request, boolean registration) throws IOException, InputError {

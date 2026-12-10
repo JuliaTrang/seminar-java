@@ -1,15 +1,14 @@
 package com.nhom5.canteen.controller;
 
-import com.nhom5.canteen.dao.DishDao;
 import com.nhom5.canteen.listener.DatabaseContextListener;
-import com.nhom5.canteen.model.Dish;
+import com.nhom5.canteen.service.DishService;
+import com.nhom5.canteen.service.ServiceException;
 import com.nhom5.canteen.util.JsonUtil;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.text.Normalizer;
@@ -26,6 +25,13 @@ public class DishServlet extends HttpServlet {
     // IDs stay within JavaScript's safe integer range, as the API contract requires.
     private static final long MAX_ID = (1L << 53) - 1;
     private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,15}");
+
+    private DishService dishes;
+
+    @Override
+    public void init() {
+        dishes = new DishService(DatabaseContextListener.dataSource(getServletContext()));
+    }
 
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -45,6 +51,8 @@ public class DishServlet extends HttpServlet {
             } else {
                 JsonUtil.error(response, HttpServletResponse.SC_NOT_FOUND, "NOT_FOUND", "Không tìm thấy API.");
             }
+        } catch (ServiceException refused) {
+            JsonUtil.error(response, refused.status(), refused.code(), refused.getMessage(), refused.fields());
         } catch (SQLException | RuntimeException e) {
             getServletContext().log("Dish request failed for " + request.getRequestURI(), e);
             if (!response.isCommitted()) {
@@ -74,27 +82,16 @@ public class DishServlet extends HttpServlet {
             validationError(response, errors);
             return;
         }
-        JsonUtil.data(response, HttpServletResponse.SC_OK, requireDishes().findAll(category, query));
+        JsonUtil.data(response, HttpServletResponse.SC_OK, dishes.list(category, query));
     }
 
-    private void detail(String rawId, HttpServletResponse response) throws IOException, SQLException {
+    private void detail(String rawId, HttpServletResponse response)
+            throws IOException, SQLException, ServiceException {
         if (!ID.matcher(rawId).matches() || Long.parseLong(rawId) > MAX_ID) {
             validationError(response, Map.of("id", "ID món phải là số nguyên dương."));
             return;
         }
-        Dish dish = requireDishes().findById(Long.parseLong(rawId));
-        if (dish == null) {
-            JsonUtil.error(response, HttpServletResponse.SC_NOT_FOUND, "DISH_NOT_FOUND", "Không tìm thấy món.");
-            return;
-        }
-        JsonUtil.data(response, HttpServletResponse.SC_OK, dish);
-    }
-
-    private DishDao requireDishes() throws SQLException {
-        if (getServletContext().getAttribute(DatabaseContextListener.DATA_SOURCE_ATTRIBUTE) instanceof DataSource dataSource) {
-            return new DishDao(dataSource);
-        }
-        throw new SQLException("Database data source is unavailable");
+        JsonUtil.data(response, HttpServletResponse.SC_OK, dishes.detail(Long.parseLong(rawId)));
     }
 
     private static String blankToNull(String value) {
